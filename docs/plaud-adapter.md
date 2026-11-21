@@ -2,7 +2,7 @@
 
 The pipeline includes a built-and-tested poller for the unofficial Plaud Cloud API. This allows you to pull recordings from a Plaud Note directly into your GCS ingest bucket.
 
-> **Status**: This adapter is currently on the "backburner" as the Samsung/Android workflow is the primary focus for 2026.
+> **Status**: This adapter is on the backburner. Record with Samsung Voice Recorder, Xbox Game Bar, a Mac, or an iPhone. Those paths are the ones documented for 2026.
 
 ---
 

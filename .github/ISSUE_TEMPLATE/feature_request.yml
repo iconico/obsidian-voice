@@ -23,6 +23,10 @@ body:
       label: Area
       options:
         - Samsung / FolderSync
+        - Xbox Game Bar
+        - Mac
+        - iPhone
+        - Desktop upload
         - Plaud adapter
         - Gemini / RAG
         - Git delivery

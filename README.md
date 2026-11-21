@@ -15,7 +15,7 @@
 
 ## See it work
 
-**You record:** a client call, 1:1, or post-meeting voice memo
+**You record:** a client call, 1:1, or post-meeting voice memo, from a Samsung phone, Xbox Game Bar, a Mac, an iPhone, or a file you already have
 
 | Step | Result |
 |------|--------|
@@ -79,8 +79,8 @@ Obsidian Voice does the opposite. It retrieves the note you already keep, rewrit
 - **Automatic Wikilinking**: Mentioned entities link to your vault (`[[Acme Corp]]`, `[[Sarah Chen]]`).
 - **Event-Driven Cloud Run**: GCS Eventarc triggers processing. No polling, no cron.
 - **Atomic Git Delivery**: SSH push with concurrency locking and rebase retries. Two recordings at the same time do not clobber each other.
-- **Mobile Sync**: Background FolderSync from Samsung Voice Recorder. No manual file handling.
-- **Desktop Tools**: PowerShell helpers for bulk PC uploads, vault sync, and failed-blob retry.
+- **Several recorders, one pipeline**: Samsung Voice Recorder via FolderSync, Xbox Game Bar, a Mac, an iPhone (Voice Memos or a Phone call recording), or a file already on disk. After the audio is in GCS, the passes are the same. See [Recording methods](docs/clients/recording-methods.md).
+- **Desktop tools**: PowerShell helpers for Windows uploads, vault sync, and failed-blob retry. Mac and iPhone files upload with `gcloud storage cp`.
 - **Idempotent**: Same recording processed twice does not duplicate the note or the entity append.
 - **203 tests**: Processors, grounding, speakers, chunk stitch, git sync, upload paths.
 
@@ -90,12 +90,15 @@ Obsidian Voice does the opposite. It retrieves the note you already keep, rewrit
 
 ```mermaid
 flowchart LR
-  subgraph source [Source]
-    Phone[Samsung Voice Recorder]
-    GameBar[Xbox Game Bar PC]
-    Desktop[Desktop upload script]
+  subgraph source [Sources]
+    Samsung[Samsung Voice Recorder]
+    GameBar[Xbox Game Bar]
+    Mac[Mac]
+    iPhone[iPhone]
+    File[File already on disk]
   end
   subgraph ingest [Ingest]
+    Upload[Upload]
     GCS[(GCS bucket)]
   end
   subgraph process [Process]
@@ -107,9 +110,12 @@ flowchart LR
     Git[GitHub vault repo]
     Obs[Obsidian]
   end
-  Phone --> GCS
-  GameBar --> Desktop
-  Desktop --> GCS
+  Samsung -->|FolderSync| GCS
+  GameBar --> Upload
+  Mac --> Upload
+  iPhone --> Upload
+  File --> Upload
+  Upload --> GCS
   GCS -->|Eventarc| CR
   CR --> Gemini
   CR --> Vertex
@@ -152,7 +158,7 @@ flowchart LR
   EN --> GR
 ```
 
-Default adapters: `GcsObjectStore`, `GcsSeenState`, `GcsClaimLock`, `NativeAudioTranscriber`, `VaultSearcher` (Vertex), `GeminiLanguageModel`, `VaultGitSync` / `LocalVaultDelivery`. Ports live in `src/ports.py`. Git and GCS are options.
+Every source in the diagram above is handled by `SamsungProcessor` once the object is in GCS. Default adapters: `GcsObjectStore`, `GcsSeenState`, `GcsClaimLock`, `NativeAudioTranscriber`, `VaultSearcher` (Vertex), `GeminiLanguageModel`, `VaultGitSync` / `LocalVaultDelivery`. Ports live in `src/ports.py`. Git and GCS are options.
 
 **Pipeline Gemini calls:**
 
@@ -180,8 +186,8 @@ Pick your path:
 Production path:
 
 1. **Deploy infrastructure**: [Technical setup](docs/technical-setup.md) (Terraform recommended). Local: `.\scripts\deploy.ps1`.
-2. **Configure your phone**: [FolderSync guide](docs/foldersync-setup.md).
-3. **Record and read**: Within ~3 minutes of finishing a recording, summary + transcript land in your vault; high-confidence matches update the CRM note.
+2. **Pick a recorder**: [Samsung + FolderSync](docs/foldersync-setup.md), [Xbox Game Bar](docs/clients/game-bar.md), [Mac](docs/clients/mac.md), [iPhone](docs/clients/iphone.md), or [a file you already have](docs/manual-desktop-upload.md).
+3. **Record and read**: Within a few minutes of the audio landing in GCS, the summary and transcript show up in your vault. High-confidence matches update the CRM note.
 
 ---
 
@@ -235,7 +241,7 @@ More methods will be added to the clients doc over time.
 ├── prompts/                 # Pass 1 / preflight / Pass 2 prompts + default note.md + append.md
 ├── terraform/               # GCS, IAM, Artifact Registry, Secret Manager shells
 ├── docs/                    # Deep Dives: FolderSync, Technical Setup, Manual Desktop
-│   └── clients/             # Recording methods (Game Bar, phone, …)
+│   └── clients/             # Game Bar, Mac, iPhone, recording index
 └── tests/                   # Robust test suite for processors and audio logic
 ```
 
@@ -266,8 +272,9 @@ More methods will be added to the clients doc over time.
 - [Example output](docs/examples/): sanitized inbox note and CRM write-back.
 - [Minimal sample vault](examples/vault-minimal/): fake clients for local spikes.
 - [Technical setup and deployment](docs/technical-setup.md): one-time GCP infrastructure, Terraform, and GitHub secrets.
-- [Recording methods (clients)](docs/clients/recording-methods.md): Game Bar on Windows, phone sync, desktop upload; more coming.
-- [FolderSync (Android) setup](docs/foldersync-setup.md): background sync for mobile.
+- [Recording methods](docs/clients/recording-methods.md): Samsung, Game Bar, Mac, iPhone, and desktop upload.
+- [FolderSync (Android)](docs/foldersync-setup.md): background sync for Samsung Voice Recorder.
+- [Xbox Game Bar](docs/clients/game-bar.md), [Mac](docs/clients/mac.md), [iPhone](docs/clients/iphone.md): record on those devices, then upload.
 - [Manual desktop upload](docs/manual-desktop-upload.md): bulk PC uploads via PowerShell.
 - [Speaker roster](docs/speakers.md): cues, known people, supervisor pass, note fields.
 - [Troubleshooting](docs/troubleshooting.md): GCS, Gemini, failed/, and sync issues.
