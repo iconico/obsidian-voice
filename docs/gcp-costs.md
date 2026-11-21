@@ -22,7 +22,7 @@ Commercial meeting tools typically charge per seat whether you record or not:
 | [Read.ai](https://www.read.ai/) | Paid team plans |
 | [Krisp](https://krisp.ai/) | Paid plans with meeting notes |
 
-**Obsidian Ingest:** $0/mo software fee. GCP usage only.
+**Obsidian Voice:** $0/mo software fee. GCP usage only.
 
 ---
 

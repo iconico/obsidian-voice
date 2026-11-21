@@ -1,5 +1,5 @@
 {
-  "name": "Obsidian Ingest Pipeline",
+  "name": "Obsidian Voice",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
   "features": {
     "ghcr.io/devcontainers/features/google-cloud-cli:1": {}

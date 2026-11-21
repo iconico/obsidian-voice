@@ -91,7 +91,7 @@ substitutions:
   _SPEAKER_RESOLVE_ENABLED: "true"
   _VAULT_GIT_URL: git@github.com:your-user/your-vault.git
   _VAULT_GIT_BRANCH: main
-  _GIT_USER_NAME: Obsidian Ingest
+  _GIT_USER_NAME: Obsidian Voice
   _GIT_USER_EMAIL: your-email@example.com
   _SAMSUNG_MIN_AUDIO_BYTES: "50000"
   _SAMSUNG_SKIP_SEEN_CHECK: "false"

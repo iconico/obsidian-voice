@@ -1,6 +1,6 @@
 # Technical Setup & Deployment
 
-This guide covers the one-time GCP infrastructure setup and environment configuration required to run the Obsidian Ingest Pipeline.
+This guide covers the one-time GCP infrastructure setup and environment configuration required to run Obsidian Voice.
 
 ---
 

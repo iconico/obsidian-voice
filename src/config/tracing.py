@@ -35,7 +35,7 @@ def setup_tracing(app: FastAPI) -> None:
         logger.warning("OpenTelemetry not installed; tracing disabled")
         return
 
-    service_name = os.environ.get("K_SERVICE", "obsidian-ingest-pipeline")
+    service_name = os.environ.get("K_SERVICE", "obsidian-voice")
     provider = TracerProvider(
         resource=Resource.create({"service.name": service_name}),
     )

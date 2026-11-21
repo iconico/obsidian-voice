@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "obsidian-ingest-pipeline"
+name = "obsidian-voice"
 version = "1.0.0"
-description = "Generic ingest pipeline: GCS landing zone → transcription → RAG → Obsidian"
+description = "Voice memos into an Obsidian vault"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "FSL-1.1-ALv2"

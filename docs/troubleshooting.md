@@ -1,6 +1,6 @@
 # Troubleshooting & Lessons Learned
 
-This document captures edge cases, performance limits, and configuration pitfalls discovered during the development and use of the Obsidian Ingest Pipeline.
+This document captures edge cases, performance limits, and configuration pitfalls discovered during the development and use of Obsidian Voice.
 
 ---
 

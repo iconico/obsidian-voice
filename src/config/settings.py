@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     vault_path: str = "vault"
     vault_clone_dir: str = "/tmp/your-vault"
     github_deploy_key: str = ""
-    git_user_name: str = "Obsidian Ingest"
+    git_user_name: str = "Obsidian Voice"
     git_user_email: str = "your-email@example.com"
     plaud_bearer_token: str = ""
     plaud_api_base: str = "https://api.plaud.ai"

@@ -18,7 +18,7 @@ resource "google_project_service" "apis" {
 
 resource "google_service_account" "ingest" {
   account_id   = var.service_account_id
-  display_name = "Obsidian ingest pipeline"
+  display_name = "Obsidian Voice"
   depends_on   = [google_project_service.apis]
 }
 
@@ -43,7 +43,7 @@ resource "google_storage_bucket" "vault_rag" {
 resource "google_artifact_registry_repository" "ingest" {
   location      = var.region
   repository_id = var.artifact_repo
-  description   = "Cloud Run images for the ingest pipeline"
+  description   = "Cloud Run images for Obsidian Voice"
   format        = "DOCKER"
 
   depends_on = [google_project_service.apis]

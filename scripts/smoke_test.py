@@ -123,7 +123,7 @@ def test_gcs() -> None:
 
 
 def main() -> None:
-    print("Obsidian Ingest Pipeline — smoke tests\n")
+    print("Obsidian Voice smoke tests\n")
     test_imports()
     test_poller_helpers()
     test_settings()

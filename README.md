@@ -1,6 +1,6 @@
-# Obsidian Ingest Pipeline
+# Obsidian Voice
 
-**Your CRM is already in Obsidian.** This pipeline listens to your voice memos, retrieves the right vault note, writes a structured inbox entry, and appends the catch-up back onto your client file.
+**Your CRM is already in Obsidian.** Obsidian Voice listens to your voice memos, retrieves the right vault note, writes a structured inbox entry, and appends the catch-up back onto your client file.
 
 [![CI](https://github.com/iconico/obsidian-voice/actions/workflows/deploy.yml/badge.svg)](https://github.com/iconico/obsidian-voice/actions/workflows/deploy.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
@@ -41,7 +41,7 @@ Try the sample vault: [examples/vault-minimal/](examples/vault-minimal/).
 
 **No monthly SaaS fee.** You pay GCP for usage. Full breakdown: **[GCP cost estimates](docs/gcp-costs.md)**.
 
-| | Obsidian Ingest | Typical meeting SaaS |
+| | Obsidian Voice | Typical meeting SaaS |
 |--|-----------------|----------------------|
 | **Software fee** | $0/mo | ~$10–20/mo per seat (Granola, Otter, Fireflies, Plaud cloud, etc.) |
 | **Per 30-min meeting** | ~$0.08–0.13 (Gemini + infra) | Included in subscription |
@@ -55,9 +55,9 @@ Variable cost scales with how long your recordings are. Gemini transcription is 
 
 Granola, Otter, Fireflies, and Plaud search *their* meetings. They paste a summary into a database they own. You still copy the good bits into your own notes by hand, or MCP into *their* database.
 
-This pipeline does the opposite. It retrieves the note you already keep, rewrites the voice drop against those facts, and appends the catch-up back onto the same file. No second meeting database. No subscription.
+Obsidian Voice does the opposite. It retrieves the note you already keep, rewrites the voice drop against those facts, and appends the catch-up back onto the same file. No second meeting database. No subscription.
 
-|                         | Obsidian Ingest                                                                                     | Granola                                 | Plaud                              |
+|                         | Obsidian Voice                                                                                      | Granola                                 | Plaud                              |
 | ----------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------- |
 | **Data ownership**      | Raw audio in your GCS, markdown in your Git repo. Delete the cloud and keep everything.             | Cloud-hosted transcripts. Export = CSV. | Cloud-hosted. MCP Salesforce push. |
 | **Retrieval target**    | Your vault: opportunities, clients, people, network notes. The CRM you already run the business on. | Their meeting database.                 | Their recording index.             |

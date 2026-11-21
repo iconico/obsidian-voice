@@ -40,7 +40,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Obsidian Ingest Pipeline",
+    title="Obsidian Voice",
     description=(
         "GCS landing zone to Gemini native audio to Obsidian vault notes. "
         "Samsung Eventarc hits `/process`. Phones upload via FolderSync. Desktop may use `/upload-url`."

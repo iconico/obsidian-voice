@@ -1,1 +1,1 @@
-"""Obsidian ingest pipeline."""
+"""Obsidian Voice."""
