@@ -193,9 +193,13 @@ Capture workflows live in **[docs/clients/recording-methods.md](docs/clients/rec
 |--------|-------------|
 | [Samsung + FolderSync](docs/foldersync-setup.md) | Phone voice memos, zero-touch sync |
 | [Xbox Game Bar (Windows)](docs/clients/game-bar.md) | Teams / Meet / Zoom on PC: system audio + mic, no meeting bot |
+| [Mac](docs/clients/mac.md) | A meeting on the Mac, or a voice note at the desk |
+| [iPhone](docs/clients/iphone.md) | Voice Memos in the room, or a Phone app call recording |
 | [Desktop upload](docs/manual-desktop-upload.md) | Files already on disk (`.m4a`, `.wav`, …) |
 
 **PC calls (Game Bar), short version:** click the meeting window, press **Win + Alt + R**, then follow [Record a call with Xbox Game Bar](docs/clients/game-bar.md). The file lands in `%USERPROFILE%\Videos\Captures\` as `.mp4`. Remux it to `.m4a` and upload with `upload_voice_desktop.ps1`.
+
+**Mac:** [Record on a Mac](docs/clients/mac.md). **iPhone:** [Record on an iPhone](docs/clients/iphone.md).
 
 More methods will be added to the clients doc over time.
 
