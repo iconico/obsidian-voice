@@ -2,7 +2,7 @@
 
 Use this workflow to upload audio files from your PC (e.g., meeting recordings, exports from other apps) and process them through the full server-side pipeline.
 
-**Recording on Windows with Xbox Game Bar?** Game Bar saves `.mp4`; remux to `.m4a` first, then use this script. Full walkthrough: [Recording methods (clients)](clients/recording-methods.md#xbox-game-bar-windows).
+**Recording on Windows with Xbox Game Bar?** Game Bar saves `.mp4`; remux to `.m4a` first, then use this script. Full walkthrough: [Record a call with Xbox Game Bar](clients/game-bar.md).
 
 ---
 

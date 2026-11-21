@@ -7,7 +7,7 @@
 [![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-blue.svg)](LICENSE)
 [![Tests: 203](https://img.shields.io/badge/tests-203%20passed-brightgreen.svg)](tests/)
 
-[Quickstart (local)](docs/quickstart-local.md) · [Recording methods](docs/clients/recording-methods.md) · [See example output](docs/examples/) · [Full deploy](docs/technical-setup.md)
+[Quickstart (local)](docs/quickstart-local.md) · [Recording methods](docs/clients/recording-methods.md) · [Xbox Game Bar](docs/clients/game-bar.md) · [See example output](docs/examples/) · [Full deploy](docs/technical-setup.md)
 
 <!-- Uncomment when demo.gif exists: ![Demo: voice memo to vault write-back](docs/assets/demo.gif) -->
 
@@ -192,10 +192,10 @@ Capture workflows live in **[docs/clients/recording-methods.md](docs/clients/rec
 | Method | Typical use |
 |--------|-------------|
 | [Samsung + FolderSync](docs/foldersync-setup.md) | Phone voice memos, zero-touch sync |
-| [Xbox Game Bar (Windows)](docs/clients/recording-methods.md#xbox-game-bar-windows) | Teams / Meet / Zoom on PC: system audio + mic, no meeting bot |
+| [Xbox Game Bar (Windows)](docs/clients/game-bar.md) | Teams / Meet / Zoom on PC: system audio + mic, no meeting bot |
 | [Desktop upload](docs/manual-desktop-upload.md) | Files already on disk (`.m4a`, `.wav`, …) |
 
-**PC calls (Game Bar), short version:** **Win + Alt + R** to record → file in `%USERPROFILE%\Videos\Captures\` as `.mp4` → remux with `ffmpeg` to `.m4a` → `.\scripts\upload_voice_desktop.ps1 -LocalPath ... -Title ... -Date YYYY-MM-DD` → note appears under your vault inbox (from `entities.yaml`). Enable **Windows Voice Focus** on your mic if Teams noise suppression is not in the captured track. Long calls may need `-WaitMinutes 35` or a later `git pull`.
+**PC calls (Game Bar), short version:** click the meeting window, press **Win + Alt + R**, then follow [Record a call with Xbox Game Bar](docs/clients/game-bar.md). The file lands in `%USERPROFILE%\Videos\Captures\` as `.mp4`. Remux it to `.m4a` and upload with `upload_voice_desktop.ps1`.
 
 More methods will be added to the clients doc over time.
 
