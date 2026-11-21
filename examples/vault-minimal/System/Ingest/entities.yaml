@@ -1,0 +1,75 @@
+create_entities: false
+inbox_path: Inbox/Voice Inbox
+note_filename_template: "{date} - {source_title} - {title}.md"
+entity_roots:
+  - path: Clients
+    type: client
+  - path: People
+    type: person
+append:
+  heading: What happened
+  min_confidence: 0.85
+match_exclude:
+  - Chats
+speakers:
+  recorder_name: ""
+  link_people: true
+  update_profiles: false
+  people_types:
+    - person
+  known_people: []
+  solo_max_seconds: 180
+  cues:
+    self_id:
+      confidence: 0.92
+      patterns:
+        - "I'm {name}"
+        - "I am {name}"
+        - "my name is {name}"
+        - "this is {name}"
+    addressed:
+      confidence: 0.84
+      patterns:
+        - "thanks, {name}"
+        - "thanks {name}"
+        - "hey {name}"
+        - "hi {name}"
+        - "sorry, {name}"
+        - "sorry {name}"
+    handoff:
+      confidence: 0.8
+      patterns:
+        - "over to you, {name}"
+        - "pass it over to you, {name}"
+        - "hand it over to {name}"
+        - "pass it over to {name}"
+        - "over to {name}"
+    intro:
+      confidence: 0.8
+      patterns:
+        - "meeting with {name}"
+        - "call with {name}"
+  profiles:
+    monologue:
+      expected: 1
+      title_tokens:
+        - memo
+    phone_call:
+      expected: 2
+    client_meeting:
+      expected: 3
+    site_visit:
+      expected: 5
+      prefer_chirp: true
+      title_tokens:
+        - site visit
+    group_meeting:
+      expected: 6
+      prefer_chirp: true
+      min_speakers: 4
+      title_tokens:
+        - all hands
+        - standup
+rag_exclude:
+  - Voice Inbox
+  - Inbox

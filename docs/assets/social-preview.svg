@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0f172a"/>
+      <stop offset="100%" style="stop-color:#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <text x="80" y="120" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="28">Obsidian Ingest Pipeline</text>
+  <text x="80" y="200" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="52" font-weight="600">Voice memo ’ vault-grounded CRM note</text>
+  <text x="80" y="270" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="28">Gemini native audio · Vertex retrieval · Git write-back</text>
+  <rect x="80" y="320" width="420" height="220" rx="12" fill="#334155" stroke="#64748b"/>
+  <text x="110" y="370" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600">=ñ Record</text>
+  <text x="110" y="410" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="18">Samsung / desktop upload</text>
+  <text x="110" y="460" fill="#94a3b8" font-family="Consolas, monospace" font-size="16">sources/samsung/raw/*.m4a</text>
+  <path d="M520 430 H560" stroke="#38bdf8" stroke-width="4" marker-end="url(#arrow)"/>
+  <rect x="580" y="320" width="280" height="220" rx="12" fill="#334155" stroke="#64748b"/>
+  <text x="610" y="370" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600">¡ Process</text>
+  <text x="610" y="410" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="18">Gemini + Vertex Search</text>
+  <path d="M880 430 H920" stroke="#38bdf8" stroke-width="4"/>
+  <rect x="940" y="320" width="260" height="220" rx="12" fill="#334155" stroke="#64748b"/>
+  <text x="970" y="370" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600">=Ý Obsidian</text>
+  <text x="970" y="410" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="18">Inbox note + entity append</text>
+  <text x="80" y="580" fill="#64748b" font-family="Segoe UI, system-ui, sans-serif" font-size="20">github.com/iconico/obsidian-voice</text>
+</svg>

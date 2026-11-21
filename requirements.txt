@@ -1,0 +1,27 @@
+# Production dependencies (Cloud Run)
+requests>=2.32.3
+pyyaml>=6.0.2
+pydantic>=2.11.0
+pydantic-settings>=2.8.0
+pydub>=0.25.1
+python-dotenv>=1.0.1
+
+# Google Cloud
+google-cloud-storage>=3.1.0
+google-cloud-secret-manager>=2.23.0
+google-cloud-speech>=2.30.0
+google-cloud-aiplatform>=1.79.0
+google-cloud-discoveryengine>=0.13.0
+google-generativeai>=0.8.0
+google-genai>=1.0.0
+
+# HTTP entrypoint for Cloud Run / Cloud Scheduler
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.20
+
+# Tracing (Cloud Trace on Cloud Run; no-op locally unless OTEL_CONSOLE=1)
+opentelemetry-api>=1.27.0
+opentelemetry-sdk>=1.27.0
+opentelemetry-instrumentation-fastapi>=0.48b0
+opentelemetry-exporter-gcp-trace>=1.6.0

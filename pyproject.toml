@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "obsidian-ingest-pipeline"
+version = "1.0.0"
+description = "Generic ingest pipeline: GCS landing zone → transcription → RAG → Obsidian"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "FSL-1.1-ALv2"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+omit = ["src/**/__main__.py"]
+show_missing = true
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["src"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+no_implicit_optional = true
+plugins = ["pydantic.mypy"]

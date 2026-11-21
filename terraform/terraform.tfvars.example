@@ -1,0 +1,6 @@
+project_id       = "your-project-id"
+region           = "us-east1"
+ingest_bucket    = "my-ingest"
+vault_rag_bucket = "my-vault-rag"
+artifact_repo    = "my-ingest"
+service_account_id = "my-ingest"

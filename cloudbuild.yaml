@@ -1,0 +1,100 @@
+# Cloud Run deploy for your-project-id (your-email@example.com)
+steps:
+  - name: gcr.io/cloud-builders/docker
+    id: Pull cache
+    entrypoint: bash
+    args:
+      - -c
+      - docker pull "$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:latest" || true
+
+  - name: gcr.io/cloud-builders/docker
+    id: Build
+    env:
+      - DOCKER_BUILDKIT=1
+    args:
+      - build
+      - --build-arg=COMMIT_SHA=$COMMIT_SHA
+      - --build-arg=BUILDKIT_INLINE_CACHE=1
+      - --cache-from=$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:latest
+      - -t
+      - '$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:$_SHORT_SHA'
+      - -t
+      - '$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:latest'
+      - .
+      - -f
+      - ./Dockerfile
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - '$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME'
+      - '--all-tags'
+    id: Push
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    args:
+      - run
+      - deploy
+      - $_SERVICE_NAME
+      - '--image=$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:latest'
+      - '--region=$_DEPLOY_REGION'
+      - '--platform=managed'
+      - '--no-allow-unauthenticated'
+      - '--service-account=$_SERVICE_ACCOUNT'
+      - '--memory=2Gi'
+      - '--cpu=2'
+      - '--concurrency=1'
+      - '--min-instances=0'
+      - '--timeout=3600'
+      - '--port=8080'
+      - '--startup-probe=httpGet.path=/health,httpGet.port=8080,periodSeconds=10,timeoutSeconds=5,failureThreshold=30'
+      - '--liveness-probe=httpGet.path=/health,httpGet.port=8080,periodSeconds=30,timeoutSeconds=10,failureThreshold=10'
+      - '--set-env-vars=GCP_PROJECT=$_GCP_PROJECT_ID,GCP_PROJECT_NUMBER=$_GCP_PROJECT_NUMBER,PLAUD_API_BASE=$_PLAUD_API_BASE,INGEST_BUCKET=$_INGEST_BUCKET,PLAUD_INGEST_PREFIX=$_PLAUD_INGEST_PREFIX,SAMSUNG_INGEST_PREFIX=$_SAMSUNG_INGEST_PREFIX,VAULT_RAG_GCS_BUCKET=$_VAULT_RAG_GCS_BUCKET,VAULT_RAG_DATA_STORE=$_VAULT_RAG_DATA_STORE,VAULT_RAG_LOCATION=$_VAULT_RAG_LOCATION,VAULT_GIT_URL=$_VAULT_GIT_URL,VAULT_GIT_BRANCH=$_VAULT_GIT_BRANCH,GIT_USER_NAME=$_GIT_USER_NAME,GIT_USER_EMAIL=$_GIT_USER_EMAIL,SAMSUNG_MIN_AUDIO_BYTES=$_SAMSUNG_MIN_AUDIO_BYTES,SAMSUNG_SKIP_SEEN_CHECK=$_SAMSUNG_SKIP_SEEN_CHECK,GEMINI_MODEL=$_GEMINI_MODEL,GEMINI_LOCATION=$_GEMINI_LOCATION,ENHANCE_ENABLED=$_ENHANCE_ENABLED,APPEND_ENABLED=$_APPEND_ENABLED,SPEAKER_RESOLVE_ENABLED=$_SPEAKER_RESOLVE_ENABLED'
+      - '--set-secrets=PLAUD_BEARER_TOKEN=plaud-bearer-token:latest,GITHUB_DEPLOY_KEY=github-deploy-key:latest,UPLOAD_API_KEY=upload-api-key:latest'
+    id: Deploy
+    entrypoint: gcloud
+
+serviceAccount: $_BUILD_SERVICE_ACCOUNT
+
+options:
+  machineType: E2_HIGHCPU_8
+  defaultLogsBucketBehavior: REGIONAL_USER_OWNED_BUCKET
+  automapSubstitutions: true
+  substitutionOption: ALLOW_LOOSE
+
+timeout: 1200s
+
+images:
+  - '$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:latest'
+  - '$_GCR_HOSTNAME/$PROJECT_ID/$_REPOSITORY/$_IMAGE_NAME:$_SHORT_SHA'
+
+substitutions:
+  _SHORT_SHA: latest
+  _DEPLOY_REGION: us-east1
+  _GCR_HOSTNAME: us-east1-docker.pkg.dev
+  _REPOSITORY: my-ingest
+  _IMAGE_NAME: my-ingest
+  _SERVICE_NAME: my-ingest
+  _BUILD_SERVICE_ACCOUNT: projects/your-project-id/serviceAccounts/my-ingest@your-project-id.iam.gserviceaccount.com
+  _SERVICE_ACCOUNT: my-ingest@your-project-id.iam.gserviceaccount.com
+  _GCP_PROJECT_ID: your-project-id
+  _PLAUD_API_BASE: https://api.plaud.ai
+  _INGEST_BUCKET: my-ingest
+  _PLAUD_INGEST_PREFIX: sources/plaud
+  _SAMSUNG_INGEST_PREFIX: sources/samsung
+  _VAULT_RAG_GCS_BUCKET: my-vault-rag
+  _VAULT_RAG_DATA_STORE: ""
+  _VAULT_RAG_LOCATION: global
+  _GCP_PROJECT_NUMBER: ""
+  _ENHANCE_ENABLED: "true"
+  _APPEND_ENABLED: "true"
+  _SPEAKER_RESOLVE_ENABLED: "true"
+  _VAULT_GIT_URL: git@github.com:your-user/your-vault.git
+  _VAULT_GIT_BRANCH: main
+  _GIT_USER_NAME: Obsidian Ingest
+  _GIT_USER_EMAIL: your-email@example.com
+  _SAMSUNG_MIN_AUDIO_BYTES: "50000"
+  _SAMSUNG_SKIP_SEEN_CHECK: "false"
+  _GEMINI_MODEL: gemini-3.5-flash
+  _GEMINI_LOCATION: global
+

@@ -1,0 +1,1 @@
+- **{date}**: {highlight} [[{voice_note}]]

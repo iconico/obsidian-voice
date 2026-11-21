@@ -1,0 +1,49 @@
+name: Bug report
+description: Something broke in ingest, transcription, or vault delivery.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets, HMAC keys, recordings, or client names.
+        Redact bucket names and emails if they are not placeholders.
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happened instead. Quote log lines without secrets.
+    validations:
+      required: true
+  - type: dropdown
+    id: path
+    attributes:
+      label: Path
+      options:
+        - FolderSync / phone upload
+        - Desktop gcloud storage / upload_voice_desktop.ps1
+        - Cloud Run /process
+        - Git vault delivery
+        - Local spike / tests
+        - Docs
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Gemini model
+      placeholder: gemini-3.5-flash
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Steps using placeholders only (`gs://my-ingest/...`).
+    validations:
+      required: true
