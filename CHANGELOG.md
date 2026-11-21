@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The shared recording orchestrator is `VoiceProcessor` in `src/processing/voice_processor.py`. It is not a Samsung adapter.
+
 ### Added
 
 - Script supervisor after seating: leftover labels, missed seats, walk-ins, `speaker_review` on the note.
@@ -41,7 +45,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Recording profiles, phrase cues, people-root types, and the solo duration gate live in vault `speakers:`, not in Python.
 - Entity resolve prefers the folder hub (`Clients/Acme/Acme.md`) over chats or side notes. Vault `match_exclude` (e.g. `Chats`) never becomes `entity_path`.
 - Ports in `src/ports.py`: `Retriever`, `LanguageModel`, `Transcriber`, `ObjectStore`, `SeenState`, `ClaimLock`, `VaultDelivery`. GCS, Vertex, Gemini, and git are default adapters, not the framework.
-- Pass pipeline is object-based: `PromptLibrary`, `VaultSearcher`, `Grounder`, `Enhancer`, `NoteRenderer`, `EntityAppender`, `EntityResolver`. `SamsungProcessor` composes one shared set per run. Module functions remain as thin aliases for tests and scripts.
+- Pass pipeline is object-based: `PromptLibrary`, `VaultSearcher`, `Grounder`, `Enhancer`, `NoteRenderer`, `EntityAppender`, `EntityResolver`. `VoiceProcessor` composes one shared set per run. Module functions remain as thin aliases for tests and scripts.
 - Shared prompt helpers live on `PromptLibrary`. Pass 2 user prompt is `prompts/enhance.md`.
 - `Context.md` is now per-pass: `## Pass 1` (tape only) and `## Pass 2` (vault rewrite). The line-filter that stripped wikilink rules from a shared Synthesis block is gone.
 - Local scripts (`process_local_voice.py`, `spike_samsung_audio.py`, `upload_voice_desktop.ps1`) read project/vault settings from `.env` instead of hardcoded personal paths.

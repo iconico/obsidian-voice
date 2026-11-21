@@ -129,7 +129,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  SP[SamsungProcessor]
+  SP[VoiceProcessor]
   OS[ObjectStore]
   SS[SeenState]
   CL[ClaimLock]
@@ -158,7 +158,7 @@ flowchart LR
   EN --> GR
 ```
 
-Every source in the diagram above is handled by `SamsungProcessor` once the object is in GCS. Default adapters: `GcsObjectStore`, `GcsSeenState`, `GcsClaimLock`, `NativeAudioTranscriber`, `VaultSearcher` (Vertex), `GeminiLanguageModel`, `VaultGitSync` / `LocalVaultDelivery`. Ports live in `src/ports.py`. Git and GCS are options.
+Once the audio is in the bucket, `VoiceProcessor` runs the same passes for every source. Default adapters: `GcsObjectStore`, `GcsSeenState`, `GcsClaimLock`, `NativeAudioTranscriber`, `VaultSearcher` (Vertex), `GeminiLanguageModel`, `VaultGitSync` / `LocalVaultDelivery`. Ports live in `src/ports.py`. Git and GCS are options.
 
 **Pipeline Gemini calls:**
 
@@ -231,7 +231,7 @@ More methods will be added to the clients doc over time.
 .
 ├── src/
 │   ├── main.py              # FastAPI entrypoint (/process, /health, /upload-url)
-│   ├── adapters/            # Source Logic: Samsung, Plaud (Backburner)
+│   ├── adapters/            # GCS, Gemini, Plaud (backburner)
 │   ├── processing/          # AI Logic: Native audio & Markdown generation
 │   ├── delivery/            # Hand-off: SSH Git sync to Obsidian
 │   └── storage/             # State: GCS deduplication & locking

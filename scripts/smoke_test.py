@@ -28,11 +28,11 @@ def fail(msg: str) -> None:
 
 def test_imports() -> None:
     from src.adapters.plaud.poller import PlaudPoller, PollResult  # noqa: F401
-    from src.adapters.samsung.processor import SamsungProcessor  # noqa: F401
     from src.config import get_settings  # noqa: F401
     from src.ingest.upload import IngestUploadService  # noqa: F401
     from src.main import app  # noqa: F401
     from src.processing.native_audio import NativeAudioTranscriber  # noqa: F401
+    from src.processing.voice_processor import VoiceProcessor  # noqa: F401
     ok("imports")
 
 

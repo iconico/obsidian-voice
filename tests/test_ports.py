@@ -3,12 +3,12 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from src.adapters.samsung.processor import SamsungProcessor
 from src.models import MeetingPayload, NoteMetadata, VoiceTranscriptLine
 from src.processing.enhance import Enhancer
 from src.processing.entity_config import EntityConfig
 from src.processing.grounding import Grounder
 from src.processing.rag import VaultSnippet
+from src.processing.voice_processor import VoiceProcessor
 
 
 class _FixedRetriever:
@@ -131,7 +131,7 @@ class _OpenClaim:
 
 
 def test_processor_uses_injected_seen_state():
-    processor = SamsungProcessor(
+    processor = VoiceProcessor(
         seen_state=_MemorySeen({"sources/samsung/raw/already.m4a"}),
         claim_lock=_OpenClaim(),
     )

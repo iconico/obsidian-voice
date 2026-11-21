@@ -12,31 +12,31 @@ from typing import TYPE_CHECKING
 
 from dotenv import load_dotenv
 
-from ...adapters.gcs_store import GcsObjectStore
-from ...config import Settings, get_settings
-from ...delivery.git_sync import VaultGitSync
-from ...delivery.local import LocalVaultDelivery
-from ...models import MeetingPayload, NoteMetadata
-from ...processing.audio_validation import (
+from ..adapters.gcs_store import GcsObjectStore
+from ..config import Settings, get_settings
+from ..delivery.git_sync import VaultGitSync
+from ..delivery.local import LocalVaultDelivery
+from ..models import MeetingPayload, NoteMetadata
+from ..storage.gcs_state import GcsClaimLock, GcsSeenState
+from .audio_validation import (
     is_test_fixture_path,
     reject_reason_for_blob_size,
     reject_reason_for_payload,
 )
-from ...processing.enhance import Enhancer
-from ...processing.entity_append import EntityAppender
-from ...processing.entity_config import EntityConfig
-from ...processing.gemini_errors import CONTENT_REJECTION_KINDS, ContentRejectedError
-from ...processing.generator import NoteRenderer
-from ...processing.grounding import Grounder, GroundingPack
-from ...processing.ingest_context import IngestContext
-from ...processing.native_audio import NativeAudioTranscriber
-from ...processing.speakers import SpeakerResolver
-from ...storage.gcs_state import GcsClaimLock, GcsSeenState
+from .enhance import Enhancer
+from .entity_append import EntityAppender
+from .entity_config import EntityConfig
+from .gemini_errors import CONTENT_REJECTION_KINDS, ContentRejectedError
+from .generator import NoteRenderer
+from .grounding import Grounder, GroundingPack
+from .ingest_context import IngestContext
+from .native_audio import NativeAudioTranscriber
+from .speakers import SpeakerResolver
 
 if TYPE_CHECKING:
     from google.cloud import storage  # type: ignore[attr-defined]
 
-    from ...ports import ClaimLock, LanguageModel, ObjectStore, Retriever, SeenState, VaultDelivery
+    from ..ports import ClaimLock, LanguageModel, ObjectStore, Retriever, SeenState, VaultDelivery
 
 logger = logging.getLogger(__name__)
 try:
@@ -75,7 +75,7 @@ class _IngestPasses:
     renderer: NoteRenderer
 
 
-class SamsungProcessor:
+class VoiceProcessor:
     """Orchestrate one recording through the pass ports. Defaults are GCS + Gemini."""
 
     def __init__(
@@ -132,7 +132,7 @@ class SamsungProcessor:
         """Process a single gs:// URI end-to-end."""
         if _tracer is None:
             return self._process_gcs_uri(gcs_uri, force=force)
-        with _tracer.start_as_current_span("samsung.process") as span:
+        with _tracer.start_as_current_span("voice.process") as span:
             span.set_attribute("gcs.uri", gcs_uri)
             result = self._process_gcs_uri(gcs_uri, force=force)
             if result.skipped:
@@ -321,7 +321,7 @@ class SamsungProcessor:
             return self._model
         if not self._settings.enhance_enabled:
             return None
-        from ...adapters.gemini import GeminiLanguageModel
+        from ..adapters.gemini import GeminiLanguageModel
 
         self._model = GeminiLanguageModel(self._settings)
         return self._model
@@ -527,16 +527,16 @@ class SamsungProcessor:
             logger.exception("Failed to move blob to failed directory: %s", blob_name)
 
 def main() -> int:
-    from ...config.logging_config import setup_logging
+    from ..config.logging_config import setup_logging
     setup_logging()
-    load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-    parser = argparse.ArgumentParser(description="Process Samsung audio from GCS")
+    parser = argparse.ArgumentParser(description="Process one recording from GCS")
     parser.add_argument("--gcs-uri", required=True, help="gs://bucket/path/to/file.m4a")
     parser.add_argument("--force", action="store_true", help="Reprocess even if seen")
     args = parser.parse_args()
 
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     result = processor.process_gcs_uri(args.gcs_uri, force=args.force)
 
     if result.skipped:

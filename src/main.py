@@ -11,7 +11,6 @@ import anyio
 from fastapi import FastAPI, HTTPException, Request
 
 from .adapters.plaud.poller import PlaudPoller
-from .adapters.samsung.processor import SamsungProcessor
 from .config import get_settings
 from .config.logging_config import setup_logging
 from .config.tracing import setup_tracing
@@ -20,6 +19,7 @@ from .ingest.events import parse_gcs_object_event, should_process_samsung_audio
 from .ingest.request import parse_upload_request, parse_upload_url_query
 from .ingest.response import HealthResponse, ProcessResponse, UploadResponse, UploadUrlResponse
 from .ingest.upload import IngestUploadService
+from .processing.voice_processor import VoiceProcessor
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ async def create_upload_url(request: Request) -> UploadUrlResponse:
     summary="Process a GCS object.finalized event",
 )
 async def process_gcs_event(request: Request) -> ProcessResponse:
-    """Handle Eventarc GCS object.finalized notifications for Samsung audio."""
+    """Handle Eventarc GCS object.finalized notifications for a recording."""
     settings = get_settings()
     body = await request.json()
     parsed = parse_gcs_object_event(body)
@@ -183,8 +183,8 @@ async def process_gcs_event(request: Request) -> ProcessResponse:
         return ProcessResponse(status="skipped", reason=reason, bucket=bucket, name=blob_name)
 
     gcs_uri = f"gs://{bucket}/{blob_name}"
-    logger.info("Processing Samsung audio from GCS event: %s", gcs_uri)
-    processor = SamsungProcessor(settings=settings)
+    logger.info("Processing recording from GCS event: %s", gcs_uri)
+    processor = VoiceProcessor(settings=settings)
     result = await anyio.to_thread.run_sync(processor.process_gcs_uri, gcs_uri)
 
     if result.skipped:

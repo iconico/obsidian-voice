@@ -5,24 +5,24 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.adapters.samsung.processor import SamsungProcessor
 from src.delivery.git_sync import GitSyncError
 from src.models import MeetingPayload, NoteMetadata, VoiceTranscriptLine
 from src.processing.grounding import GroundingPack
 from src.processing.ingest_context import IngestContext
+from src.processing.voice_processor import VoiceProcessor
 
 
 @pytest.fixture(autouse=True)
 def _offline_grounding(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep processor tests off live Vertex during Pass 1 retrieve."""
     monkeypatch.setattr(
-        "src.adapters.samsung.processor.Grounder.from_preflight",
+        "src.processing.voice_processor.Grounder.from_preflight",
         lambda *_args, **_kwargs: GroundingPack.empty(),
     )
 
 
 def test_metadata_from_uri_parses_dated_mp3():
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     meta = processor._metadata_from_uri(
         "gs://my-ingest/sources/samsung/raw/2026-08-04_Acme Inc_site_visit_Bib.mp3",
     )
@@ -32,7 +32,7 @@ def test_metadata_from_uri_parses_dated_mp3():
 
 
 def test_is_seen_respects_state():
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._seen_state.load = MagicMock(return_value={"sources/samsung/raw/already.m4a"})
 
     assert processor._is_seen("sources/samsung/raw/already.m4a") is True
@@ -40,7 +40,7 @@ def test_is_seen_respects_state():
 
 
 def test_process_skips_seen_blob():
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._is_seen = MagicMock(return_value=True)
     processor.transcriber = MagicMock()
@@ -57,7 +57,7 @@ def test_process_skips_seen_blob():
 
 
 def test_process_skips_when_claim_unavailable():
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=False)
@@ -73,7 +73,7 @@ def test_process_skips_when_claim_unavailable():
 
 
 def test_process_hallucination_writes_failure_note_and_moves_blob(tmp_path: Path):
-    processor = SamsungProcessor(vault_path=tmp_path)
+    processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
     processor._settings.samsung_skip_seen_check = False
     processor._settings.enhance_enabled = False
@@ -122,7 +122,7 @@ def test_process_hallucination_writes_failure_note_and_moves_blob(tmp_path: Path
 
 
 def test_process_no_speech_moves_blob_without_marking_seen(tmp_path: Path):
-    processor = SamsungProcessor(vault_path=tmp_path)
+    processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
     processor._settings.samsung_skip_seen_check = False
     processor._settings.enhance_enabled = False
@@ -157,7 +157,7 @@ def test_process_no_speech_moves_blob_without_marking_seen(tmp_path: Path):
 
 
 def test_process_rejects_small_blob():
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -176,7 +176,7 @@ def test_process_rejects_small_blob():
 
 
 def test_process_new_blob(tmp_path: Path):
-    processor = SamsungProcessor(vault_path=tmp_path)
+    processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
     processor._settings.samsung_skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
@@ -207,7 +207,7 @@ def test_process_new_blob(tmp_path: Path):
 
 
 def test_process_allows_duplicate_when_skip_seen_enabled(tmp_path: Path):
-    processor = SamsungProcessor(vault_path=tmp_path)
+    processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
     processor._settings.samsung_skip_seen_check = True
     processor._is_seen = MagicMock(return_value=True)
@@ -230,9 +230,9 @@ def test_process_allows_duplicate_when_skip_seen_enabled(tmp_path: Path):
     assert result.note_path.is_file()
 
 
-@patch("src.adapters.samsung.processor.VaultGitSync")
+@patch("src.processing.voice_processor.VaultGitSync")
 def test_process_retries_delivery_from_pending_without_transcribing(mock_git_sync):
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
@@ -266,9 +266,9 @@ def test_process_retries_delivery_from_pending_without_transcribing(mock_git_syn
     processor._mark_seen.assert_called_once()
 
 
-@patch("src.adapters.samsung.processor.VaultGitSync")
+@patch("src.processing.voice_processor.VaultGitSync")
 def test_process_git_failure_keeps_pending_and_does_not_mark_seen(mock_git_sync):
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
@@ -297,9 +297,9 @@ def test_process_git_failure_keeps_pending_and_does_not_mark_seen(mock_git_sync)
     processor._mark_seen.assert_not_called()
 
 
-@patch("src.adapters.samsung.processor.VaultGitSync")
+@patch("src.processing.voice_processor.VaultGitSync")
 def test_process_transcription_failure_writes_vault_note(mock_git_sync):
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
@@ -324,7 +324,7 @@ def test_process_transcription_failure_writes_vault_note(mock_git_sync):
     processor._move_to_failed.assert_called_once()
 
 
-@patch("src.adapters.samsung.processor.Enhancer.run")
+@patch("src.processing.voice_processor.Enhancer.run")
 def test_process_runs_enhance_when_enabled(mock_enhance, tmp_path: Path):
     payload = MeetingPayload(
         summary="Pass 1 dump",
@@ -343,7 +343,7 @@ def test_process_runs_enhance_when_enabled(mock_enhance, tmp_path: Path):
     )
     mock_enhance.return_value = (enhanced, metadata)
 
-    processor = SamsungProcessor(vault_path=tmp_path)
+    processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.samsung_skip_seen_check = True
     processor._settings.enhance_enabled = True
     processor._settings.vault_git_url = ""
@@ -365,9 +365,9 @@ def test_process_runs_enhance_when_enabled(mock_enhance, tmp_path: Path):
     assert result.payload.transcript == payload.transcript
 
 
-@patch("src.adapters.samsung.processor.EntityAppender.apply")
-@patch("src.adapters.samsung.processor.VaultGitSync")
-@patch("src.adapters.samsung.processor.Enhancer.run")
+@patch("src.processing.voice_processor.EntityAppender.apply")
+@patch("src.processing.voice_processor.VaultGitSync")
+@patch("src.processing.voice_processor.Enhancer.run")
 def test_process_passes_entity_patch_to_git_sync(mock_enhance, mock_git_sync, mock_append):
     payload = MeetingPayload(
         summary="Talked about the contract.",
@@ -387,7 +387,7 @@ def test_process_passes_entity_patch_to_git_sync(mock_enhance, mock_git_sync, mo
     mock_git_sync.return_value.ensure_clone.return_value = Path("/tmp/vault")
     mock_git_sync.return_value.vault_root.return_value = Path("/tmp/vault")
 
-    processor = SamsungProcessor()
+    processor = VoiceProcessor()
     processor._settings.samsung_skip_seen_check = True
     processor._settings.enhance_enabled = True
     processor._settings.append_enabled = True

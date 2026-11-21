@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from src.adapters.samsung.processor import ProcessResult
 from src.main import app
+from src.processing.voice_processor import ProcessResult
 
 client = TestClient(app)
 
@@ -20,7 +20,7 @@ def test_health():
     assert "commit" in body
 
 
-@patch("src.main.SamsungProcessor")
+@patch("src.main.VoiceProcessor")
 def test_process_skips_non_samsung_blob(mock_processor_cls):
     response = client.post(
         "/process",
@@ -35,7 +35,7 @@ def test_process_skips_non_samsung_blob(mock_processor_cls):
     mock_processor_cls.assert_not_called()
 
 
-@patch("src.main.SamsungProcessor")
+@patch("src.main.VoiceProcessor")
 def test_process_runs_processor_for_samsung_m4a(mock_processor_cls):
     processor = MagicMock()
     processor.process_gcs_uri.return_value = ProcessResult(

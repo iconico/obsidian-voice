@@ -3,11 +3,11 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from src.adapters.samsung.processor import SamsungProcessor
 from src.config import Settings
 from src.ingest.events import should_process_samsung_audio
 from src.ingest.upload import IngestUploadService
 from src.models import MeetingPayload, VoiceTranscriptLine
+from src.processing.voice_processor import VoiceProcessor
 
 
 def test_upload_to_gcs_event_filter_chain():
@@ -86,7 +86,7 @@ def test_processor_writes_local_note_without_gemini_or_gcs(tmp_path: Path):
         samsung_skip_seen_check=True,
         enhance_enabled=False,
     )
-    processor = SamsungProcessor(
+    processor = VoiceProcessor(
         settings=settings,
         transcriber=transcriber,
         storage_client=storage_client,
@@ -133,7 +133,7 @@ def test_processor_moves_blob_to_failed_on_transcription_error():
         vault_git_url="",
         samsung_skip_seen_check=True,
     )
-    processor = SamsungProcessor(
+    processor = VoiceProcessor(
         settings=settings,
         transcriber=transcriber,
         storage_client=storage_client,
