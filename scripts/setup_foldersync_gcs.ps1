@@ -39,7 +39,7 @@ if (-not $SkipHmacCreate) {
 FOLDERSYNC_GCS_ACCESS_KEY=$accessId
 FOLDERSYNC_GCS_SECRET=$secret
 FOLDERSYNC_GCS_BUCKET=$Bucket
-FOLDERSYNC_GCS_REMOTE_PREFIX=sources/samsung/raw
+FOLDERSYNC_GCS_REMOTE_PREFIX=sources/voice/raw
 "@ | Set-Content -Path $envFile -Encoding utf8
 
     Write-Host ""
@@ -51,4 +51,4 @@ FOLDERSYNC_GCS_REMOTE_PREFIX=sources/samsung/raw
 Write-Host ""
 Write-Host "Phone setup: see docs/foldersync-setup.md"
 Write-Host "  Bucket name: $Bucket  (no gs:// prefix)"
-Write-Host "  Remote path: sources/samsung/raw"
+Write-Host "  Remote path: sources/voice/raw"

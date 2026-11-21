@@ -23,7 +23,7 @@ def _transcriber() -> NativeAudioTranscriber:
         audio_single_max_seconds=25 * 60,
         gemini_api_key="test-key",
         ingest_bucket="my-ingest",
-        samsung_ingest_prefix="sources/samsung",
+        ingest_prefix="sources/voice",
     )
     transcriber = NativeAudioTranscriber(settings=settings, storage_client=MagicMock())
     transcriber._complete_pass1b = lambda payload: payload  # type: ignore[method-assign]

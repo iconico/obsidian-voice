@@ -48,7 +48,7 @@ Pre-commit runs `ruff check --fix` on staged Python files. If a hook changes a f
 2. Add or update tests for behavior you change.
 3. Do not include secrets, HMAC keys, service-account JSON, real email addresses, client names, or local machine paths.
 4. Use placeholders in docs and examples: `your-project-id`, `my-ingest`, `your-email@example.com`. No personal vault paths, client names, or private phase numbers. Docs describe the product, not one operator's setup.
-5. Follow the existing package layout under `src/`. Register new content or adapters the same way the Samsung path works.
+5. Follow the existing package layout under `src/`. Register new content or adapters the same way the voice ingest path works.
 6. PRs never deploy. Push to `main` deploys only after tests pass and the GitHub `production` environment is approved.
 
 ## Reporting issues

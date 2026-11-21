@@ -61,7 +61,7 @@ Upload with the [Google Cloud SDK](https://cloud.google.com/sdk). `upload_voice_
 
 ```bash
 gcloud storage cp "$dst" \
-  "gs://my-ingest/sources/samsung/raw/2026-10-28_Your_Meeting_Title.m4a"
+  "gs://my-ingest/sources/voice/raw/2026-10-28_Your_Meeting_Title.m4a"
 ```
 
 Then pull the vault. A short memo is often ready in a few minutes. A long call can take longer.
@@ -71,7 +71,7 @@ cd "$VAULT_PATH"
 git pull origin main
 ```
 
-The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Samsung - {title}.md`. Naming and the Windows script: [Desktop upload](../manual-desktop-upload.md).
+The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Voice - {title}.md`. Naming and the Windows script: [Desktop upload](../manual-desktop-upload.md).
 
 To transcribe on this Mac instead of uploading:
 

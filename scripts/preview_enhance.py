@@ -57,7 +57,7 @@ def parse_voice_note(text: str) -> tuple[MeetingPayload, NoteMetadata]:
     metadata = NoteMetadata(
         date=str(meta_raw.get("date") or ""),
         title=str(meta_raw.get("title") or ""),
-        source=str(meta_raw.get("source") or "samsung"),
+        source=str(meta_raw.get("source") or "voice"),
         source_uri=str(meta_raw.get("source_uri") or ""),
         device=meta_raw.get("device"),
         status=str(meta_raw.get("status") or "processed"),

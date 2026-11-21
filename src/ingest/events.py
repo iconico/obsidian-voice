@@ -25,21 +25,21 @@ def parse_gcs_object_event(body: dict[str, Any]) -> tuple[str, str] | None:
     return str(bucket), str(name)
 
 
-def should_process_samsung_audio(
+def should_process_recording(
     bucket: str,
     blob_name: str,
     *,
     ingest_bucket: str,
     source_prefix: str,
 ) -> tuple[bool, str]:
-    """Return whether this GCS object should trigger Samsung processing."""
+    """Return whether this GCS object should be transcribed."""
     if bucket != ingest_bucket:
         return False, f"bucket mismatch: {bucket}"
 
     prefix = source_prefix.strip("/")
     raw_prefix = f"{prefix}/raw/"
     if not blob_name.startswith(raw_prefix):
-        return False, f"outside samsung raw prefix: {blob_name}"
+        return False, f"outside raw prefix: {blob_name}"
 
     if blob_name.endswith("/"):
         return False, "folder placeholder object"

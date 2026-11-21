@@ -7,7 +7,7 @@ This document captures edge cases, performance limits, and configuration pitfall
 ## Performance & Limits
 
 ### 32 MB Cloud Run Body Limit
-The standard Cloud Run `/upload` endpoint has a **32 MB** body size limit. Most long-form Samsung recordings (30-60 minutes) exceed this, often hitting 40-90 MB. 
+The standard Cloud Run `/upload` endpoint has a **32 MB** body size limit. Most long recordings (30-60 minutes) exceed this, often hitting 40-90 MB. 
 - **Solution**: Use **FolderSync** on the phone or **`gcloud storage`** / `upload_voice_desktop.ps1` on the desktop. Those write straight to GCS. Do not POST large `.m4a` files through Cloud Run `/upload`.
 
 ---
@@ -19,7 +19,7 @@ If you upload a file to GCS and *then* manually call the `/process` endpoint whi
 - **Solution**: Rely on Eventarc for production. Only call `/process` manually if you are debugging and have disabled the trigger.
 
 ### "Blob Too Small"
-The pipeline rejects files under **50 KB** (configurable via `SAMSUNG_MIN_AUDIO_BYTES`). This is to prevent hallucinated meeting notes from empty or corrupted audio files that are sometimes created during phone sync/rename operations.
+The pipeline rejects files under **50 KB** (configurable via `MIN_AUDIO_BYTES`). This is to prevent hallucinated meeting notes from empty or corrupted audio files that are sometimes created during phone sync/rename operations.
 
 ### Gemini model 404 (upload works, no vault note)
 Symptom: Cloud Run logs show `404 NOT_FOUND` for the model.
@@ -33,7 +33,7 @@ gcloud run services update my-ingest --region=us-east1 `
   --update-env-vars="GEMINI_MODEL=gemini-3.5-flash,GEMINI_LOCATION=global"
 ```
 
-Also update `_GEMINI_MODEL` and `_GEMINI_LOCATION` in `cloudbuild.yaml`. Failed files are moved to `gs://{bucket}/sources/samsung/failed/`.
+Also update `_GEMINI_MODEL` and `_GEMINI_LOCATION` in `cloudbuild.yaml`. Failed files are moved to `gs://{bucket}/sources/voice/failed/`.
 
 ### Cloud Run `/process` returns 403
 Cause: the service is authenticated (`--no-allow-unauthenticated`). Eventarc or your user is missing `roles/run.invoker`.

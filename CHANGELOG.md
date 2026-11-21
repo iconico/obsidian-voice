@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The shared recording orchestrator is `VoiceProcessor` in `src/processing/voice_processor.py`. It is not a Samsung adapter.
+- The shared landing prefix is `sources/voice`. Note titles use the source label `Voice`. Processing guards are `MIN_AUDIO_BYTES` and `SKIP_SEEN_CHECK`.
 
 ### Added
 
@@ -34,7 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Speaker seating and the script supervisor use `thinking_level=minimal` and an 8192-token output cap. Gemini counts thoughts against `max_output_tokens`, so the old 2048 cap with medium thinking cut the JSON off mid-string and left every label unmapped. A cut-off response is retried once. If it is still cut off, finished rows are kept and the incomplete row is dropped.
 - GitHub Actions: lint/test on every PR; deploy is a separate `production` environment job on `main`.
 - Cloud Run deploy uses `--no-allow-unauthenticated`. Eventarc needs `roles/run.invoker` (see `scripts/setup_eventarc.sh`).
-- `SAMSUNG_SKIP_SEEN_CHECK` defaults to `false` (dedupe). Set `true` only when replaying the same blob path.
+- `SKIP_SEEN_CHECK` defaults to `false` (dedupe). Set `true` only when replaying the same blob path.
 - Cloud Build sets `SPEAKER_RESOLVE_ENABLED` with the other pass flags.
 - Split Pass 1 into **1a** (native-audio transcript only) and **1b** (text extraction of summary, decisions, actions, and entities).
 - `prompts/pass1.md`: added negative constraints and turn-separation rules to prevent multi-speaker run-ons in Pass 1 transcript JSON.

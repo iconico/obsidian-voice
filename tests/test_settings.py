@@ -29,7 +29,7 @@ def test_require_runtime_raises(monkeypatch):
 
 def test_skip_seen_defaults_off():
     settings = Settings(gcp_project="my-project", ingest_bucket="my-ingest")
-    assert settings.samsung_skip_seen_check is False
+    assert settings.skip_seen_check is False
 
 
 def test_empty_project_and_bucket_are_missing():

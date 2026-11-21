@@ -18,7 +18,7 @@ PROJECT_ID="${GCP_PROJECT:-your-project-id}"
 REGION="${DEPLOY_REGION:-us-east1}"
 SERVICE_NAME="${SERVICE_NAME:-my-ingest}"
 BUCKET="${INGEST_BUCKET:-my-ingest}"
-TRIGGER_NAME="${TRIGGER_NAME:-my-ingest-samsung-finalized}"
+TRIGGER_NAME="${TRIGGER_NAME:-my-ingest-voice-finalized}"
 SERVICE_ACCOUNT="${SERVICE_ACCOUNT:-my-ingest@your-project-id.iam.gserviceaccount.com}"
 
 echo "Project:  ${PROJECT_ID}"
@@ -56,4 +56,4 @@ gcloud run services add-iam-policy-binding "${SERVICE_NAME}" \
   --role="roles/run.invoker"
 
 echo "Done. Test with:"
-echo "  gcloud storage cp fixtures/samsung/2026-08-04_Voice_143919.m4a gs://${BUCKET}/sources/samsung/raw/"
+echo "  gcloud storage cp fixtures/samsung/2026-08-04_Voice_143919.m4a gs://${BUCKET}/sources/voice/raw/"

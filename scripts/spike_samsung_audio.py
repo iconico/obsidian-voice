@@ -27,12 +27,12 @@ logger = logging.getLogger(__name__)
 
 
 def parse_args(default_vault: Path) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Spike Samsung audio via Gemini native audio")
+    parser = argparse.ArgumentParser(description="Spike one recording through Gemini native audio")
     parser.add_argument(
         "--gcs-uri",
         default=os.environ.get(
             "SPIKE_GCS_URI",
-            "gs://my-ingest/sources/samsung/raw/2026-08-04_Voice_143919.m4a",
+            "gs://my-ingest/sources/voice/raw/2026-08-04_Voice_143919.m4a",
         ),
     )
     parser.add_argument("--local", type=Path, help="Local .m4a path")
@@ -98,7 +98,7 @@ def main() -> int:
         metadata = NoteMetadata(
             date=args.date,
             title=args.title,
-            source="samsung",
+            source="voice",
             source_uri=source_uri,
         )
         entity_config = load_entity_config(args.vault_dir, settings.ingest_entities_vault_path)
@@ -113,7 +113,7 @@ def main() -> int:
 
     print(
         f"\nDone in {elapsed:.1f}s — "
-        f"{note_filename(NoteMetadata(date=args.date, title=args.title, source='samsung', source_uri=source_uri))}"
+        f"{note_filename(NoteMetadata(date=args.date, title=args.title, source='voice', source_uri=source_uri))}"
     )
     return 0
 

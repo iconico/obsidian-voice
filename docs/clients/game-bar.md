@@ -72,7 +72,7 @@ cd $env:VAULT_PATH
 git pull origin main
 ```
 
-The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Samsung - {title}.md`. Script details: [Desktop upload](../manual-desktop-upload.md).
+The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Voice - {title}.md`. Script details: [Desktop upload](../manual-desktop-upload.md).
 
 To transcribe on this machine instead of uploading:
 

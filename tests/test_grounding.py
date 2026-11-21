@@ -226,7 +226,7 @@ def test_preflight_returns_none_for_short_audio(mock_probe):
     settings = MagicMock()
     settings.gemini_api_key = "test-key"
     settings.audio_preflight_seconds = 60
-    settings.samsung_ingest_prefix = "sources/samsung"
+    settings.ingest_prefix = "sources/voice"
     settings.ingest_bucket = "my-ingest"
     transcriber = NativeAudioTranscriber(settings=settings, storage_client=MagicMock())
     result = transcriber.extract_preflight_entities(local_path=Path("clip.m4a"))

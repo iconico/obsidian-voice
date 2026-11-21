@@ -1,7 +1,7 @@
 """Phone upload ingestion."""
 
 from .auth import verify_upload_api_key
-from .events import parse_gcs_object_event, should_process_samsung_audio
+from .events import parse_gcs_object_event, should_process_recording
 from .request import default_upload_filename, parse_upload_request, resolve_filename
 from .response import UploadResponse
 from .upload import (
@@ -25,6 +25,6 @@ __all__ = [
     "parse_upload_request",
     "resolve_filename",
     "sanitize_filename",
-    "should_process_samsung_audio",
+    "should_process_recording",
     "verify_upload_api_key",
 ]

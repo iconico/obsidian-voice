@@ -1,10 +1,10 @@
 ---
 type: voice-note
-source: samsung
+source: voice
 status: processed
 date: '2026-09-13'
 title: Acme pricing
-source_uri: gs://my-ingest/sources/samsung/raw/2026-09-13_Acme_pricing.m4a
+source_uri: gs://my-ingest/sources/voice/raw/2026-09-13_Acme_pricing.m4a
 speakers:
 - Pat
 - Sarah
@@ -16,7 +16,7 @@ entities:
 - Sarah Chen
 tags:
 - voice-note
-- samsung
+- voice
 entity_path: Clients/Acme Corp.md
 entity_type: client
 entity_confidence: 0.85

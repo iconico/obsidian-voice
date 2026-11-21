@@ -43,7 +43,7 @@ gcloud storage hmac create my-ingest@your-project-id.iam.gserviceaccount.com --p
 | :--- | :--- |
 | **Sync type** | **To remote** (One-way upload) |
 | **Local folder** | `/storage/emulated/0/Recordings/Voice recorder/` |
-| **Remote folder** | `sources/samsung/raw` |
+| **Remote folder** | `sources/voice/raw` |
 | **Schedule** | Every 15 minutes (or Instant Sync if Premium) |
 | **Connection** | Wi‑Fi only (Recommended) |
 | **Filter** (Premium) | `*.m4a`, `*.meta.json` |
@@ -61,7 +61,7 @@ Location tagging is not shipped. FolderSync can still upload a `{file-name}.meta
 1.  **Sync**: Tap **Sync** in FolderSync.
 2.  **Verify**: Check GCS:
     ```powershell
-    gcloud storage ls gs://my-ingest/sources/samsung/raw/
+    gcloud storage ls gs://my-ingest/sources/voice/raw/
     ```
 3.  **Security**: HMAC keys are like passwords. Store them only in `.env.foldersync` or a password manager. Rotate if exposed:
     ```powershell

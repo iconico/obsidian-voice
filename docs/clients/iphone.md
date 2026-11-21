@@ -52,13 +52,13 @@ On a Mac, copy it into the ingest bucket. Use the `INGEST_BUCKET` value from you
 
 ```bash
 gcloud storage cp "$HOME/Downloads/2026-10-28_Your_Meeting_Title.m4a" \
-  "gs://my-ingest/sources/samsung/raw/2026-10-28_Your_Meeting_Title.m4a"
+  "gs://my-ingest/sources/voice/raw/2026-10-28_Your_Meeting_Title.m4a"
 
 cd "$VAULT_PATH"
 git pull origin main
 ```
 
-The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Samsung - {title}.md`. More on naming: [Desktop upload](../manual-desktop-upload.md).
+The inbox path comes from `System/Ingest/entities.yaml`. A typical filename is `{date} - Voice - {title}.md`. More on naming: [Desktop upload](../manual-desktop-upload.md).
 
 To transcribe on the computer instead of uploading:
 

@@ -39,7 +39,7 @@ def test_process_skips_non_samsung_blob(mock_processor_cls):
 def test_process_runs_processor_for_samsung_m4a(mock_processor_cls):
     processor = MagicMock()
     processor.process_gcs_uri.return_value = ProcessResult(
-        gcs_uri="gs://my-ingest/sources/samsung/raw/test.m4a",
+        gcs_uri="gs://my-ingest/sources/voice/raw/test.m4a",
         note_path=Path("/tmp/note.md"),
     )
     mock_processor_cls.return_value = processor
@@ -49,7 +49,7 @@ def test_process_runs_processor_for_samsung_m4a(mock_processor_cls):
         json={
             "data": {
                 "bucket": "my-ingest",
-                "name": "sources/samsung/raw/test.m4a",
+                "name": "sources/voice/raw/test.m4a",
             },
         },
     )
@@ -57,4 +57,4 @@ def test_process_runs_processor_for_samsung_m4a(mock_processor_cls):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    processor.process_gcs_uri.assert_called_once_with("gs://my-ingest/sources/samsung/raw/test.m4a")
+    processor.process_gcs_uri.assert_called_once_with("gs://my-ingest/sources/voice/raw/test.m4a")

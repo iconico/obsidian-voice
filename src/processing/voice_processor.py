@@ -98,13 +98,13 @@ class VoiceProcessor:
         cfg = settings or get_settings()
         self._settings = cfg
         self.ingest_bucket = ingest_bucket or cfg.ingest_bucket
-        prefix = source_prefix or cfg.samsung_ingest_prefix
+        prefix = source_prefix or cfg.ingest_prefix
         self.source_prefix = prefix.strip("/")
         state_blob = f"{self.source_prefix}/state/{STATE_FILENAME}"
         self._seen_state = seen_state or GcsSeenState(
             self.ingest_bucket,
             state_blob,
-            source_label="samsung",
+            source_label="voice",
             save_key="seen_blobs",
             storage_client=storage_client,
         )
@@ -146,7 +146,7 @@ class VoiceProcessor:
         """Process a single gs:// URI end-to-end (no span wrapper)."""
         result = ProcessResult(gcs_uri=gcs_uri)
         blob_name = self._blob_name_from_uri(gcs_uri)
-        skip_seen = force or self._settings.samsung_skip_seen_check
+        skip_seen = force or self._settings.skip_seen_check
 
         if not skip_seen and self._is_seen(blob_name):
             logger.info("Already processed: %s", blob_name)
@@ -186,7 +186,7 @@ class VoiceProcessor:
         if not is_test_fixture_path(gcs_uri):
             size_reason = reject_reason_for_blob_size(
                 self._blob_size_bytes(blob_name),
-                min_bytes=self._settings.samsung_min_audio_bytes,
+                min_bytes=self._settings.min_audio_bytes,
             )
             if size_reason:
                 logger.warning("Rejecting %s: %s", gcs_uri, size_reason)
@@ -464,7 +464,7 @@ class VoiceProcessor:
         return NoteMetadata(
             date=date_str,
             title=title,
-            source="samsung",
+            source=self._settings.upload_default_source,
             source_uri=gcs_uri,
         )
 

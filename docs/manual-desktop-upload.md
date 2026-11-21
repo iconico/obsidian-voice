@@ -48,7 +48,7 @@ If you prefer to run the steps yourself:
     ```powershell
     $Date = Get-Date -Format "yyyy-MM-dd"
     $Title = "My_Meeting"
-    gcloud storage cp "recording.m4a" "gs://my-ingest/sources/samsung/raw/${Date}_${Title}.m4a"
+    gcloud storage cp "recording.m4a" "gs://my-ingest/sources/voice/raw/${Date}_${Title}.m4a"
     ```
 2.  **Wait**: Cloud Run transcribes with Gemini (1-5 mins depending on length).
 3.  **Fetch & Pull**:
@@ -66,7 +66,7 @@ If you prefer to run the steps yourself:
 | Path | Use when |
 | :--- | :--- |
 | **`upload_voice_desktop.ps1`** | Primary desktop path; production notes in vault via git. |
-| **FolderSync** | Mobile recordings. Writes straight to `gs://…/sources/samsung/raw/`. |
+| **FolderSync** | Mobile recordings. Writes straight to `gs://…/sources/voice/raw/`. |
 | **`process_local_voice.py`** | Dev/spike only; skip git push; need manual prompt injection. |
 | **`processor --gcs-uri ...`** | Local CLI testing; writes to `VAULT_PATH`, not git. |
 
@@ -80,6 +80,6 @@ Transcription lands under `inbox_path` from `entities.yaml` (default `Inbox/Voic
 
 ## Troubleshooting
 
--   **413 Payload Too Large**: Cloud Run `/upload` hits a 32MB limit. Long Samsung recordings (40-90MB) **must** use `gcloud storage` or the signed URLs from `/upload-url`.
+-   **413 Payload Too Large**: Cloud Run `/upload` hits a 32MB limit. Long recordings (40-90MB) **must** use `gcloud storage` or the signed URLs from `/upload-url`.
 -   **Duplicate Commits**: Do not call `/process` manually if Eventarc is active.
 -   **Blob naming**: Always use `YYYY-MM-DD_Title.m4a`. Avoid phone-style timestamp prefixes (e.g., `2026-08-10_192249_...`) as they make for ugly note titles.

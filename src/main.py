@@ -15,7 +15,7 @@ from .config import get_settings
 from .config.logging_config import setup_logging
 from .config.tracing import setup_tracing
 from .ingest.auth import verify_upload_api_key
-from .ingest.events import parse_gcs_object_event, should_process_samsung_audio
+from .ingest.events import parse_gcs_object_event, should_process_recording
 from .ingest.request import parse_upload_request, parse_upload_url_query
 from .ingest.response import HealthResponse, ProcessResponse, UploadResponse, UploadUrlResponse
 from .ingest.upload import IngestUploadService
@@ -43,7 +43,7 @@ app = FastAPI(
     title="Obsidian Voice",
     description=(
         "GCS landing zone to Gemini native audio to Obsidian vault notes. "
-        "Samsung Eventarc hits `/process`. Phones upload via FolderSync. Desktop may use `/upload-url`."
+        "Eventarc hits `/process` when audio lands in the bucket. Phones upload via FolderSync. Desktop may use `/upload-url`."
     ),
     version="1.0.0",
     lifespan=lifespan,
@@ -172,11 +172,11 @@ async def process_gcs_event(request: Request) -> ProcessResponse:
         raise HTTPException(status_code=400, detail="Missing bucket/name in event payload")
 
     bucket, blob_name = parsed
-    should_process, reason = should_process_samsung_audio(
+    should_process, reason = should_process_recording(
         bucket,
         blob_name,
         ingest_bucket=settings.ingest_bucket,
-        source_prefix=settings.samsung_ingest_prefix,
+        source_prefix=settings.ingest_prefix,
     )
     if not should_process:
         logger.info("Skipping GCS object %s/%s: %s", bucket, blob_name, reason)

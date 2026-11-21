@@ -56,7 +56,7 @@ class NoteMetadata(BaseModel):
 
     date: str = Field(description="ISO date of the recording")
     title: str = Field(description="Note title from the filename")
-    source: str = Field(default="samsung", description="Adapter name")
+    source: str = Field(default="voice", description="Recorder label used in the note filename")
     source_uri: str = Field(description="gs:// URI of the raw audio")
     device: str | None = Field(default=None, description="Recorder device label")
     status: str = Field(default="processed", description="Note processing status")

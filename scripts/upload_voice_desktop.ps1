@@ -1,6 +1,6 @@
 # Upload local audio to GCS and wait for Cloud Run to transcribe + git-push the vault note.
 #
-# Uses gcloud storage (no 32 MB Cloud Run limit). Relies on Eventarc trigger my-ingest-samsung-finalized.
+# Uses gcloud storage (no 32 MB Cloud Run limit). Relies on the Eventarc trigger for the ingest bucket.
 # Do NOT call /process manually unless -ForceProcess and Eventarc is confirmed broken.
 #
 # Example:
@@ -19,7 +19,7 @@ param(
 
     [string]$Bucket = $(if ($env:INGEST_BUCKET) { $env:INGEST_BUCKET } else { "" }),
 
-    [string]$SourcePrefix = $(if ($env:SAMSUNG_INGEST_PREFIX) { "$($env:SAMSUNG_INGEST_PREFIX.TrimEnd('/'))/raw" } else { "sources/samsung/raw" }),
+    [string]$SourcePrefix = $(if ($env:INGEST_PREFIX) { "$($env:INGEST_PREFIX.TrimEnd('/'))/raw" } else { "sources/voice/raw" }),
 
     [string]$GcpProject = $(if ($env:GCP_PROJECT) { $env:GCP_PROJECT } else { "" }),
 
@@ -142,7 +142,7 @@ if ([string]::IsNullOrWhiteSpace($Title)) {
 $SafeTitle = ConvertTo-SafeBlobTitle -Value $Title
 $BlobName = "${Date}_${SafeTitle}${Extension}"
 $GcsUri = "gs://${Bucket}/${SourcePrefix}/${BlobName}"
-$ExpectedNoteFilename = "$Date - Samsung - $($SafeTitle -replace '_', ' ').md"
+$ExpectedNoteFilename = "$Date - Voice - $($SafeTitle -replace '_', ' ').md"
 
 Write-Host ""
 Write-Host "Manual desktop upload -> server transcription"

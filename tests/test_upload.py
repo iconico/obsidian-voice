@@ -61,8 +61,8 @@ def test_sanitize_filename():
 
 
 def test_build_blob_name():
-    name = build_blob_name("Voice 143919.m4a", source_prefix="sources/samsung")
-    assert name.startswith("sources/samsung/raw/")
+    name = build_blob_name("Voice 143919.m4a", source_prefix="sources/voice")
+    assert name.startswith("sources/voice/raw/")
     assert name.endswith("Voice_143919.m4a")
 
 
@@ -74,13 +74,13 @@ def test_upload_service_writes_to_gcs():
     bucket.blob.return_value = blob
 
     service = IngestUploadService(
-        source="samsung",
+        source="voice",
         ingest_bucket="my-ingest",
         storage_client=storage_client,
     )
     gcs_uri = service.upload(b"audio-bytes", filename="test.m4a", content_type="audio/mp4")
 
-    assert gcs_uri.startswith("gs://my-ingest/sources/samsung/raw/")
+    assert gcs_uri.startswith("gs://my-ingest/sources/voice/raw/")
     blob.upload_from_string.assert_called_once_with(b"audio-bytes", content_type="audio/mp4")
 
 
@@ -135,7 +135,7 @@ def test_upload_success(mock_service_cls):
     target.source = "samsung"
     service = MagicMock()
     service.target = target
-    service.upload.return_value = "gs://my-ingest/sources/samsung/raw/2026-08-06_test.m4a"
+    service.upload.return_value = "gs://my-ingest/sources/voice/raw/2026-08-06_test.m4a"
     mock_service_cls.return_value = service
 
     response = client.post(
@@ -161,7 +161,7 @@ def test_upload_success_raw_body(mock_service_cls):
     target.source = "samsung"
     service = MagicMock()
     service.target = target
-    service.upload.return_value = "gs://my-ingest/sources/samsung/raw/2026-08-06_test.m4a"
+    service.upload.return_value = "gs://my-ingest/sources/voice/raw/2026-08-06_test.m4a"
     mock_service_cls.return_value = service
 
     response = client.post(
@@ -262,14 +262,14 @@ def test_create_signed_upload_url(mock_default):
     bucket.blob.return_value = blob
 
     service = IngestUploadService(
-        source="samsung",
+        source="voice",
         ingest_bucket="my-ingest",
         storage_client=storage_client,
     )
     signed = service.create_signed_upload_url(filename="Voice.m4a")
 
     assert signed.upload_url == "https://storage.googleapis.com/signed"
-    assert signed.gcs_uri.startswith("gs://my-ingest/sources/samsung/raw/")
+    assert signed.gcs_uri.startswith("gs://my-ingest/sources/voice/raw/")
     assert signed.content_type == "video/mp4"
     assert signed.method == "PUT"
     blob.generate_signed_url.assert_called_once()
@@ -287,7 +287,7 @@ def test_upload_url_success(mock_service_cls):
     service.target = target
     service.create_signed_upload_url.return_value = MagicMock(
         upload_url="https://storage.googleapis.com/signed",
-        gcs_uri="gs://my-ingest/sources/samsung/raw/test.m4a",
+        gcs_uri="gs://my-ingest/sources/voice/raw/test.m4a",
         content_type="video/mp4",
         method="PUT",
         expires_in_seconds=1800,

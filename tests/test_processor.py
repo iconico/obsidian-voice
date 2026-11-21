@@ -23,31 +23,32 @@ def _offline_grounding(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_metadata_from_uri_parses_dated_mp3():
     processor = VoiceProcessor()
+    processor._settings.upload_default_source = "voice"
     meta = processor._metadata_from_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-08-04_Acme Inc_site_visit_Bib.mp3",
+        "gs://my-ingest/sources/voice/raw/2026-08-04_Acme Inc_site_visit_Bib.mp3",
     )
     assert meta.date == "2026-08-04"
     assert meta.title == "Acme Inc site visit Bib"
-    assert meta.source == "samsung"
+    assert meta.source == "voice"
 
 
 def test_is_seen_respects_state():
     processor = VoiceProcessor()
-    processor._seen_state.load = MagicMock(return_value={"sources/samsung/raw/already.m4a"})
+    processor._seen_state.load = MagicMock(return_value={"sources/voice/raw/already.m4a"})
 
-    assert processor._is_seen("sources/samsung/raw/already.m4a") is True
-    assert processor._is_seen("sources/samsung/raw/new.m4a") is False
+    assert processor._is_seen("sources/voice/raw/already.m4a") is True
+    assert processor._is_seen("sources/voice/raw/new.m4a") is False
 
 
 def test_process_skips_seen_blob():
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._is_seen = MagicMock(return_value=True)
     processor.transcriber = MagicMock()
     processor._try_claim = MagicMock()
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/already.m4a",
+        "gs://my-ingest/sources/voice/raw/already.m4a",
     )
 
     assert result.skipped is True
@@ -58,13 +59,13 @@ def test_process_skips_seen_blob():
 
 def test_process_skips_when_claim_unavailable():
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=False)
     processor.transcriber = MagicMock()
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/in-progress.m4a",
+        "gs://my-ingest/sources/voice/raw/in-progress.m4a",
     )
 
     assert result.skipped is True
@@ -75,7 +76,7 @@ def test_process_skips_when_claim_unavailable():
 def test_process_hallucination_writes_failure_note_and_moves_blob(tmp_path: Path):
     processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._settings.enhance_enabled = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -103,7 +104,7 @@ def test_process_hallucination_writes_failure_note_and_moves_blob(tmp_path: Path
     )
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-10-09_Acme.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-10-09_Acme.m4a",
     )
 
     assert result.skipped is True
@@ -124,7 +125,7 @@ def test_process_hallucination_writes_failure_note_and_moves_blob(tmp_path: Path
 def test_process_no_speech_moves_blob_without_marking_seen(tmp_path: Path):
     processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._settings.enhance_enabled = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -142,7 +143,7 @@ def test_process_no_speech_moves_blob_without_marking_seen(tmp_path: Path):
     )
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-10-09_Silence.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-10-09_Silence.m4a",
     )
 
     assert result.skipped is True
@@ -158,7 +159,7 @@ def test_process_no_speech_moves_blob_without_marking_seen(tmp_path: Path):
 
 def test_process_rejects_small_blob():
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
     processor._release_claim = MagicMock()
@@ -166,7 +167,7 @@ def test_process_rejects_small_blob():
     processor.transcriber = MagicMock()
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-08-10_Test.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-08-10_Test.m4a",
     )
 
     assert result.skipped is True
@@ -178,7 +179,7 @@ def test_process_rejects_small_blob():
 def test_process_new_blob(tmp_path: Path):
     processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
     processor._release_claim = MagicMock()
@@ -195,7 +196,7 @@ def test_process_new_blob(tmp_path: Path):
     )
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-08-04_Test.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-08-04_Test.m4a",
     )
 
     assert result.skipped is False
@@ -209,7 +210,7 @@ def test_process_new_blob(tmp_path: Path):
 def test_process_allows_duplicate_when_skip_seen_enabled(tmp_path: Path):
     processor = VoiceProcessor(vault_path=tmp_path)
     processor._settings.vault_git_url = ""
-    processor._settings.samsung_skip_seen_check = True
+    processor._settings.skip_seen_check = True
     processor._is_seen = MagicMock(return_value=True)
     processor._load_pending = MagicMock(return_value=None)
     processor._write_pending = MagicMock()
@@ -222,7 +223,7 @@ def test_process_allows_duplicate_when_skip_seen_enabled(tmp_path: Path):
         transcript=[VoiceTranscriptLine(speaker="Speaker 1", text="Hello again")],
     )
 
-    result = processor.process_gcs_uri("gs://my-ingest/sources/samsung/raw/already.m4a")
+    result = processor.process_gcs_uri("gs://my-ingest/sources/voice/raw/already.m4a")
 
     assert result.skipped is False
     processor._is_seen.assert_not_called()
@@ -233,7 +234,7 @@ def test_process_allows_duplicate_when_skip_seen_enabled(tmp_path: Path):
 @patch("src.processing.voice_processor.VaultGitSync")
 def test_process_retries_delivery_from_pending_without_transcribing(mock_git_sync):
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -248,7 +249,7 @@ def test_process_retries_delivery_from_pending_without_transcribing(mock_git_syn
                 date="2026-09-09",
                 title="Pending",
                 source="samsung",
-                source_uri="gs://my-ingest/sources/samsung/raw/pending.m4a",
+                source_uri="gs://my-ingest/sources/voice/raw/pending.m4a",
             ),
         ),
     )
@@ -257,7 +258,7 @@ def test_process_retries_delivery_from_pending_without_transcribing(mock_git_syn
     mock_git_sync.return_value.push_markdown.return_value = Path("/tmp/note.md")
     mock_git_sync.return_value.vault_root.return_value = Path("/tmp/vault")
 
-    result = processor.process_gcs_uri("gs://my-ingest/sources/samsung/raw/pending.m4a")
+    result = processor.process_gcs_uri("gs://my-ingest/sources/voice/raw/pending.m4a")
 
     assert result.skipped is False
     processor.transcriber.transcribe_from_gcs.assert_not_called()
@@ -269,7 +270,7 @@ def test_process_retries_delivery_from_pending_without_transcribing(mock_git_syn
 @patch("src.processing.voice_processor.VaultGitSync")
 def test_process_git_failure_keeps_pending_and_does_not_mark_seen(mock_git_sync):
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -289,7 +290,7 @@ def test_process_git_failure_keeps_pending_and_does_not_mark_seen(mock_git_sync)
     mock_git_sync.return_value.vault_root.return_value = Path("/tmp/vault")
     processor._move_to_failed = MagicMock()
 
-    result = processor.process_gcs_uri("gs://my-ingest/sources/samsung/raw/new.m4a")
+    result = processor.process_gcs_uri("gs://my-ingest/sources/voice/raw/new.m4a")
 
     assert result.errors
     processor._write_pending.assert_called_once()
@@ -300,7 +301,7 @@ def test_process_git_failure_keeps_pending_and_does_not_mark_seen(mock_git_sync)
 @patch("src.processing.voice_processor.VaultGitSync")
 def test_process_transcription_failure_writes_vault_note(mock_git_sync):
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor._settings.vault_git_url = "git@github.com:your-user/your-vault.git"
     processor._is_seen = MagicMock(return_value=False)
     processor._try_claim = MagicMock(return_value=True)
@@ -314,7 +315,7 @@ def test_process_transcription_failure_writes_vault_note(mock_git_sync):
     mock_git_sync.return_value.push_markdown.return_value = Path("/tmp/fail.md")
     mock_git_sync.return_value.vault_root.return_value = Path("/tmp/vault")
 
-    result = processor.process_gcs_uri("gs://my-ingest/sources/samsung/raw/2026-09-09_Standup.m4a")
+    result = processor.process_gcs_uri("gs://my-ingest/sources/voice/raw/2026-09-09_Standup.m4a")
 
     assert result.errors
     processor._move_to_failed.assert_called_once()
@@ -338,13 +339,13 @@ def test_process_runs_enhance_when_enabled(mock_enhance, tmp_path: Path):
         date="2026-09-13",
         title="Call Acme",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/2026-09-13_Call_Acme.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/2026-09-13_Call_Acme.m4a",
         entity_path="Clients/Acme.md",
     )
     mock_enhance.return_value = (enhanced, metadata)
 
     processor = VoiceProcessor(vault_path=tmp_path)
-    processor._settings.samsung_skip_seen_check = True
+    processor._settings.skip_seen_check = True
     processor._settings.enhance_enabled = True
     processor._settings.vault_git_url = ""
     processor._load_pending = MagicMock(return_value=None)
@@ -355,7 +356,7 @@ def test_process_runs_enhance_when_enabled(mock_enhance, tmp_path: Path):
     processor.transcriber.transcribe_from_gcs.return_value = payload
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-09-13_Call_Acme.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-09-13_Call_Acme.m4a",
     )
 
     assert result.skipped is False
@@ -377,7 +378,7 @@ def test_process_passes_entity_patch_to_git_sync(mock_enhance, mock_git_sync, mo
         date="2026-09-13",
         title="Call Acme",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/2026-09-13_Call_Acme.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/2026-09-13_Call_Acme.m4a",
         entity_path="Clients/Acme.md",
         entity_confidence=0.85,
     )
@@ -388,7 +389,7 @@ def test_process_passes_entity_patch_to_git_sync(mock_enhance, mock_git_sync, mo
     mock_git_sync.return_value.vault_root.return_value = Path("/tmp/vault")
 
     processor = VoiceProcessor()
-    processor._settings.samsung_skip_seen_check = True
+    processor._settings.skip_seen_check = True
     processor._settings.enhance_enabled = True
     processor._settings.append_enabled = True
     processor._settings.vault_git_url = "git@example.com:vault.git"
@@ -400,7 +401,7 @@ def test_process_passes_entity_patch_to_git_sync(mock_enhance, mock_git_sync, mo
     processor.transcriber.transcribe_from_gcs.return_value = payload
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-09-13_Call_Acme.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-09-13_Call_Acme.m4a",
     )
 
     assert result.skipped is False

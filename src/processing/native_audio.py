@@ -334,7 +334,7 @@ class NativeAudioTranscriber:
 
     def _upload_chunk_blobs(self, paths: list[Path]) -> list[str]:
         prefix = (
-            f"{self._settings.samsung_ingest_prefix.strip('/')}/tmp/"  # noqa: S108
+            f"{self._settings.ingest_prefix.strip('/')}/tmp/"  # noqa: S108
             f"{uuid.uuid4().hex}"
         )
         client = self._storage_client()

@@ -30,13 +30,13 @@ Keep private recordings on disk (not in git). Compare pipeline notes against you
 
 ```powershell
 python scripts/generate_example_audio.py
-gcloud storage cp fixtures/samsung/example-weather-tone.wav gs://{INGEST_BUCKET}/sources/samsung/raw/2026-01-01_Example_weather.wav
+gcloud storage cp fixtures/samsung/example-weather-tone.wav gs://{INGEST_BUCKET}/sources/voice/raw/2026-01-01_Example_weather.wav
 ```
 
 ### Direct Processor Spike
 
 ```powershell
-python scripts/spike_samsung_audio.py --gcs-uri gs://{INGEST_BUCKET}/sources/samsung/raw/2026-01-01_Example_weather.wav
+python scripts/spike_samsung_audio.py --gcs-uri gs://{INGEST_BUCKET}/sources/voice/raw/2026-01-01_Example_weather.wav
 ```
 
 ## Ground Truth vs. ASR

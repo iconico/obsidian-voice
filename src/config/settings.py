@@ -22,9 +22,9 @@ class Settings(BaseSettings):
 
     gcp_project: str = Field(description="GCP project ID")
     ingest_bucket: str = Field(description="GCS ingest landing-zone bucket")
-    samsung_ingest_prefix: str = "sources/samsung"
+    ingest_prefix: str = "sources/voice"
     plaud_ingest_prefix: str = "sources/plaud"
-    upload_default_source: str = "samsung"
+    upload_default_source: str = "voice"
     upload_api_key: str = ""
     upload_signed_url_expiry_minutes: int = 30
     vault_git_url: str = Field(
@@ -53,8 +53,8 @@ class Settings(BaseSettings):
     enhance_enabled: bool = True
     append_enabled: bool = True
     speaker_resolve_enabled: bool = True
-    samsung_min_audio_bytes: int = 50_000
-    samsung_skip_seen_check: bool = False
+    min_audio_bytes: int = 50_000
+    skip_seen_check: bool = False
     git_push_lock_timeout_seconds: float = 3600.0
     git_push_max_attempts: int = 5
     audio_chunk_seconds: int = 10 * 60
@@ -83,14 +83,14 @@ class Settings(BaseSettings):
             raise ValueError(msg)
 
     def source_prefix_for(self, name: str) -> str:
-        """Map adapter name to GCS prefix, e.g. samsung → sources/samsung."""
+        """Map a source name to its GCS prefix. voice uses the shared landing prefix."""
         env_key = f"{name.upper().replace('-', '_')}_INGEST_PREFIX"
         override = os.environ.get(env_key)
         if override:
             return override.strip("/")
 
         known = {
-            "samsung": self.samsung_ingest_prefix,
+            "voice": self.ingest_prefix,
             "plaud": self.plaud_ingest_prefix,
         }
         if name in known:

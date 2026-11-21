@@ -17,7 +17,7 @@ NO_SPEECH = "no_speech_detected"
 CONTENT_REJECTION_KINDS = frozenset({SUSPECTED_HALLUCINATION, EMPTY_TRANSCRIPT, NO_SPEECH})
 
 _RETRY_FROM_FAILED = (
-    "The audio is in `sources/samsung/failed/`. "
+    "The audio is in `sources/voice/failed/`. "
     "Retry with `scripts/retry_failed_voice.ps1`, which moves it back to `raw/` so Eventarc runs it again."
 )
 

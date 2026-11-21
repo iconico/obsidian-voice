@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from src.config import Settings
-from src.ingest.events import should_process_samsung_audio
+from src.ingest.events import should_process_recording
 from src.ingest.upload import IngestUploadService
 from src.models import MeetingPayload, VoiceTranscriptLine
 from src.processing.voice_processor import VoiceProcessor
@@ -21,24 +21,24 @@ def test_upload_to_gcs_event_filter_chain():
     settings = Settings(
         gcp_project="test-project",
         ingest_bucket="my-ingest",
-        samsung_ingest_prefix="sources/samsung",
-        upload_default_source="samsung",
+        ingest_prefix="sources/voice",
+        upload_default_source="voice",
     )
     service = IngestUploadService(
-        source="samsung",
+        source="voice",
         storage_client=storage_client,
         settings=settings,
     )
     gcs_uri = service.upload(b"audio-bytes", filename="Voice_001.m4a", content_type="audio/mp4")
 
-    assert gcs_uri.startswith("gs://my-ingest/sources/samsung/raw/")
+    assert gcs_uri.startswith("gs://my-ingest/sources/voice/raw/")
     blob_name = gcs_uri.removeprefix("gs://my-ingest/")
 
-    should_process, reason = should_process_samsung_audio(
+    should_process, reason = should_process_recording(
         "my-ingest",
         blob_name,
         ingest_bucket=settings.ingest_bucket,
-        source_prefix=settings.samsung_ingest_prefix,
+        source_prefix=settings.ingest_prefix,
     )
     assert should_process is True
     assert reason == "ok"
@@ -50,22 +50,22 @@ def test_state_and_plaud_paths_rejected_after_upload_prefix():
     settings = Settings(
         gcp_project="test-project",
         ingest_bucket="my-ingest",
-        samsung_ingest_prefix="sources/samsung",
+        ingest_prefix="sources/voice",
     )
 
-    ok, _ = should_process_samsung_audio(
+    ok, _ = should_process_recording(
         "my-ingest",
-        "sources/samsung/state/seen_files.json",
+        "sources/voice/state/seen_files.json",
         ingest_bucket=settings.ingest_bucket,
-        source_prefix=settings.samsung_ingest_prefix,
+        source_prefix=settings.ingest_prefix,
     )
     assert ok is False
 
-    ok, _ = should_process_samsung_audio(
+    ok, _ = should_process_recording(
         "my-ingest",
         "sources/plaud/raw/recording.ogg",
         ingest_bucket=settings.ingest_bucket,
-        source_prefix=settings.samsung_ingest_prefix,
+        source_prefix=settings.ingest_prefix,
     )
     assert ok is False
 
@@ -83,7 +83,7 @@ def test_processor_writes_local_note_without_gemini_or_gcs(tmp_path: Path):
         ingest_bucket="my-ingest",
         vault_path=str(tmp_path),
         vault_git_url="",
-        samsung_skip_seen_check=True,
+        skip_seen_check=True,
         enhance_enabled=False,
     )
     processor = VoiceProcessor(
@@ -97,7 +97,7 @@ def test_processor_writes_local_note_without_gemini_or_gcs(tmp_path: Path):
     processor._clear_pending = MagicMock()
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-09-09_Site_visit.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-09-09_Site_visit.m4a",
     )
 
     assert result.errors == []
@@ -131,7 +131,7 @@ def test_processor_moves_blob_to_failed_on_transcription_error():
         gcp_project="test-project",
         ingest_bucket="my-ingest",
         vault_git_url="",
-        samsung_skip_seen_check=True,
+        skip_seen_check=True,
     )
     processor = VoiceProcessor(
         settings=settings,
@@ -142,7 +142,7 @@ def test_processor_moves_blob_to_failed_on_transcription_error():
     processor._load_pending = MagicMock(return_value=None)
 
     result = processor.process_gcs_uri(
-        "gs://my-ingest/sources/samsung/raw/2026-09-09_Bad.m4a",
+        "gs://my-ingest/sources/voice/raw/2026-09-09_Bad.m4a",
     )
 
     assert result.errors

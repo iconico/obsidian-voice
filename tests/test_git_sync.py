@@ -26,7 +26,7 @@ def test_write_and_push_commits_note(tmp_path: Path):
         date="2026-08-04",
         title="Voice 143919",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/file.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/file.m4a",
     )
 
     note_path = sync.write_and_push(payload, metadata)
@@ -59,7 +59,7 @@ def test_write_and_push_uses_inbox_from_entities(tmp_path: Path):
         date="2026-08-04",
         title="Voice 143919",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/file.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/file.m4a",
     )
 
     note_path = sync.write_and_push(payload, metadata)
@@ -145,7 +145,7 @@ def test_write_and_push_retries_after_non_fast_forward(tmp_path: Path):
         date="2026-08-04",
         title="Voice 143919",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/file.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/file.m4a",
     )
 
     note_path = sync.write_and_push(payload, metadata)
@@ -173,7 +173,7 @@ def test_write_and_push_uses_push_lock(tmp_path: Path):
         date="2026-08-04",
         title="Voice 143919",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/file.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/file.m4a",
     )
 
     result = sync.write_and_push(payload, metadata)

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Log-based metric + alert when a blob is moved to sources/samsung/failed/.
+  Log-based metric + alert when a blob is moved to sources/voice/failed/.
 
 .PARAMETER Project
   GCP project ID. Defaults to GCP_PROJECT / GCP_PROJECT_ID env.
@@ -22,7 +22,7 @@ if ([string]::IsNullOrWhiteSpace($Project)) {
 Write-Host "Creating log metric ingest_failed_blobs in $Project"
 & gcloud logging metrics create ingest_failed_blobs `
     --project=$Project `
-    --description="Samsung ingest moved a blob to failed/" `
+    --description="A recording was moved to failed/" `
     --log-filter='resource.type="cloud_run_revision" AND (jsonPayload.message:"Moved failed blob" OR textPayload:"Moved failed blob")' `
     2>$null
 if ($LASTEXITCODE -ne 0) {
@@ -39,9 +39,9 @@ if ($NotificationChannel) {
 }
 
 $Policy = @{
-    displayName = "Samsung ingest failed/"
+    displayName = "Voice ingest failed/"
     documentation = @{
-        content = "A recording was moved to gs://BUCKET/sources/samsung/failed/. Check Cloud Logging and the companion .error.txt object."
+        content = "A recording was moved to gs://BUCKET/sources/voice/failed/. Check Cloud Logging and the companion .error.txt object."
         mimeType = "text/markdown"
     }
     conditions = @(

@@ -132,13 +132,13 @@ class _OpenClaim:
 
 def test_processor_uses_injected_seen_state():
     processor = VoiceProcessor(
-        seen_state=_MemorySeen({"sources/samsung/raw/already.m4a"}),
+        seen_state=_MemorySeen({"sources/voice/raw/already.m4a"}),
         claim_lock=_OpenClaim(),
     )
-    processor._settings.samsung_skip_seen_check = False
+    processor._settings.skip_seen_check = False
     processor.transcriber = MagicMock()
 
-    result = processor.process_gcs_uri("gs://my-ingest/sources/samsung/raw/already.m4a")
+    result = processor.process_gcs_uri("gs://my-ingest/sources/voice/raw/already.m4a")
 
     assert result.skipped is True
     assert result.skip_reason == "already_seen"

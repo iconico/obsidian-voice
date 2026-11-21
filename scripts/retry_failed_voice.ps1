@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Move a Samsung recording from sources/samsung/failed/ back to raw/ so Eventarc retries it.
+  Move a recording from sources/voice/failed/ back to raw/ so Eventarc retries it.
 
 .DESCRIPTION
   Content rejections and processing errors land audio in failed/ as
@@ -31,7 +31,7 @@ param(
 
     [string]$GcpProject = $(if ($env:GCP_PROJECT) { $env:GCP_PROJECT } else { "" }),
 
-    [string]$SourcePrefix = $(if ($env:SAMSUNG_INGEST_PREFIX) { $env:SAMSUNG_INGEST_PREFIX.TrimEnd('/') } else { "sources/samsung" }),
+    [string]$SourcePrefix = $(if ($env:INGEST_PREFIX) { $env:INGEST_PREFIX.TrimEnd('/') } else { "sources/voice" }),
 
     [string]$CloudRunService = $(if ($env:CLOUD_RUN_SERVICE) { $env:CLOUD_RUN_SERVICE } else { "my-ingest" }),
 

@@ -48,7 +48,7 @@ def test_generate_failure_note_includes_operator_steps():
         date="2026-09-09",
         title="Standup (ingest failed)",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/standup.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/standup.m4a",
         status="failed",
     )
     md = generate_failure_note(meta, RuntimeError("429 RESOURCE_EXHAUSTED"))
@@ -65,7 +65,7 @@ def test_generate_failure_note_includes_rejected_transcript():
         date="2026-10-09",
         title="Acme (ingest failed)",
         source="samsung",
-        source_uri="gs://my-ingest/sources/samsung/raw/Acme.m4a",
+        source_uri="gs://my-ingest/sources/voice/raw/Acme.m4a",
         status="failed",
     )
     md = generate_failure_note(

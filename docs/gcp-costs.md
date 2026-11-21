@@ -2,7 +2,7 @@
 
 Ballpark numbers for budgeting. **Not a quote.** Check [Vertex AI pricing](https://cloud.google.com/vertex-ai/generative-ai/pricing), [Cloud Run pricing](https://cloud.google.com/run/pricing), and [Cloud Storage pricing](https://cloud.google.com/storage/pricing) before you deploy.
 
-**Defaults assumed:** `gemini-3.5-flash`, `GEMINI_LOCATION=global`, Samsung adapter, three pipeline passes (preflight + Pass 1 audio + Pass 2/3 text), Vertex AI Search for vault retrieval. Dollar figures below still use Flash-Lite list rates as a floor; Flash is higher.
+**Defaults assumed:** `gemini-3.5-flash`, `GEMINI_LOCATION=global`, the shared voice ingest path, three pipeline passes (preflight + Pass 1 audio + Pass 2/3 text), Vertex AI Search for vault retrieval. Dollar figures below still use Flash-Lite list rates as a floor; Flash is higher.
 
 ---
 

@@ -86,7 +86,7 @@ class UploadTarget:
 
 
 def normalize_source(source: str | None, settings: Settings | None = None) -> str:
-    """Return a safe adapter name such as `samsung` or `plaud`."""
+    """Return a safe source name such as `voice` or `plaud`."""
     cfg = settings or get_settings()
     value = (source or cfg.upload_default_source).strip().lower()
     if not value or not re.fullmatch(r"[a-z0-9_-]+", value):
