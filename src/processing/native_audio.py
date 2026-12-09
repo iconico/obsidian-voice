@@ -30,17 +30,48 @@ from .audio_chunk import (
 )
 from .generator import format_transcript
 from .grounding import GroundingPack
-from .prompts import PromptLibrary, load_prompt
+from .prompts import PromptLibrary, fill_prompt, load_prompt
 
-__all__ = ["NativeAudioTranscriber", "Pass1bDraft", "PreflightDraft", "TranscriptDraft", "load_prompt"]
+__all__ = [
+    "NativeAudioTranscriber",
+    "Pass1bDraft",
+    "PreflightDraft",
+    "TranscriptDraft",
+    "load_prompt",
+    "prior_speaker_note",
+]
 
 logger = logging.getLogger(__name__)
+
+_PRIOR_TURN_LIMIT = 12
 try:
     from opentelemetry import trace
 
     _tracer = trace.get_tracer(__name__)
 except ImportError:  # pragma: no cover
     _tracer = None
+
+def prior_speaker_note(
+    lines: list[VoiceTranscriptLine],
+    *,
+    limit: int = _PRIOR_TURN_LIMIT,
+) -> str:
+    """Speaker labels and the last turns of the previous chunk, for the next prompt."""
+    tail = [line for line in lines if line.speaker.strip() and line.text.strip()][-limit:]
+    if not tail:
+        return ""
+    labels: list[str] = []
+    for line in tail:
+        speaker = line.speaker.strip()
+        if speaker not in labels:
+            labels.append(speaker)
+    rendered = "\n".join(f"{line.speaker.strip()}: {line.text.strip()}" for line in tail)
+    return fill_prompt(
+        load_prompt("pass1_prior"),
+        labels=", ".join(labels),
+        lines=rendered,
+    )
+
 
 class PreflightDraft(BaseModel):
     """Cheap first-minute extract. No transcript."""
@@ -206,6 +237,7 @@ class NativeAudioTranscriber:
         source_path: Path,
         work_dir: Path,
         chunk_ms: int | None = None,
+        prior: str = "",
     ) -> MeetingPayload:
         duration_ms = probe_duration_ms(source_path)
         chunk_ms = chunk_ms or self._settings.audio_chunk_seconds * 1000
@@ -215,19 +247,25 @@ class NativeAudioTranscriber:
             forced = max(duration_ms // 2 + overlap_ms, overlap_ms + 1_000)
             windows = plan_windows(duration_ms, min(forced, duration_ms), overlap_ms)
         if len(windows) <= 1:
-            return self._transcribe_leaf(source_path)
+            return self._transcribe_leaf(source_path, prior=prior)
 
         chunk_dir = work_dir / f"chunks_{chunk_ms}"
         chunk_paths = split_audio(source_path, windows, chunk_dir)
         logger.info("Transcribing %d chunks (%.1f min windows)", len(chunk_paths), chunk_ms / 60000)
 
-        payloads = [self._transcribe_leaf_or_split(path, work_dir / path.stem) for path in chunk_paths]
+        payloads: list[MeetingPayload] = []
+        for path in chunk_paths:
+            if prior:
+                logger.info("Passing prior speaker labels into the next chunk")
+            payload = self._transcribe_leaf_or_split(path, work_dir / path.stem, prior=prior)
+            payloads.append(payload)
+            prior = prior_speaker_note(payload.transcript)
         return merge_payloads(payloads)
 
-    def _transcribe_leaf_or_split(self, path: Path, work_dir: Path) -> MeetingPayload:
+    def _transcribe_leaf_or_split(self, path: Path, work_dir: Path, *, prior: str = "") -> MeetingPayload:
         """Transcribe one clip; if Gemini truncates JSON, chop it again."""
         try:
-            return self._transcribe_leaf(path)
+            return self._transcribe_leaf(path, prior=prior)
         except RuntimeError as exc:
             if not is_truncated_output(exc) and "truncated" not in str(exc).lower():
                 raise
@@ -242,15 +280,15 @@ class NativeAudioTranscriber:
                 duration_ms / 60000,
                 next_ms / 60000,
             )
-            return self._transcribe_chunked(path, work_dir, chunk_ms=next_ms)
+            return self._transcribe_chunked(path, work_dir, chunk_ms=next_ms, prior=prior)
 
-    def _transcribe_leaf(self, path: Path) -> MeetingPayload:
+    def _transcribe_leaf(self, path: Path, *, prior: str = "") -> MeetingPayload:
         use_vertex = not self._settings.gemini_api_key.strip()
         if not use_vertex:
-            return self._transcribe_part(self._audio_part(local_path=path))
+            return self._transcribe_part(self._audio_part(local_path=path), prior=prior)
         uploaded = self._upload_chunk_blobs([path])
         try:
-            return self._transcribe_part(self._audio_part(gcs_uri=uploaded[0]))
+            return self._transcribe_part(self._audio_part(gcs_uri=uploaded[0]), prior=prior)
         finally:
             self._delete_gcs_uris(uploaded)
 
@@ -275,8 +313,8 @@ class NativeAudioTranscriber:
             raise RuntimeError(msg)
         return types.Part.from_uri(file_uri=file_uri, mime_type=mime_type)
 
-    def _transcribe_part(self, audio_part: types.Part) -> MeetingPayload:
-        prompt = self._build_prompt()
+    def _transcribe_part(self, audio_part: types.Part, *, prior: str = "") -> MeetingPayload:
+        prompt = self._build_prompt(prior=prior)
         last_error: Exception | None = None
 
         for attempt in range(1, self.max_retries + 1):
@@ -398,7 +436,7 @@ class NativeAudioTranscriber:
                     time.sleep(delay)
         raise RuntimeError(f"Preflight failed after {self.max_retries} attempts: {last_error}")
 
-    def _build_prompt(self) -> str:
+    def _build_prompt(self, *, prior: str = "") -> str:
         vocabulary = self._load_vocabulary()
         spelling = ""
         if vocabulary:
@@ -409,6 +447,7 @@ class NativeAudioTranscriber:
             notes_block = self.prompts.fill(self.prompts.load("pass1_notes"), notes=notes)
         return self.prompts.fill(
             self.prompts.load("pass1"),
+            prior=prior,
             spelling=spelling,
             notes=notes_block,
         )

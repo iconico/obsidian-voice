@@ -14,5 +14,5 @@ You are a transcriptionist. Listen to the attached audio and return a JSON objec
 If has_speech is false, do not invent dialogue.
 Do not summarize, extract decisions, or list action items. A later pass does that from this transcript.
 Do not use [[wikilinks]] in any field.
-{spelling}{notes}
+{prior}{spelling}{notes}
 Return ONLY valid JSON matching the schema. No comments. No markdown fences.

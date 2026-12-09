@@ -49,8 +49,8 @@ class GcloudUserTranscriber(NativeAudioTranscriber):
     extra_instructions: str = ""
     gcloud_account: str = ""
 
-    def _build_prompt(self) -> str:
-        prompt = super()._build_prompt()
+    def _build_prompt(self, *, prior: str = "") -> str:
+        prompt = super()._build_prompt(prior=prior)
         if self.extra_instructions.strip():
             prompt += f"\n{self.extra_instructions.strip()}\n"
         return prompt
