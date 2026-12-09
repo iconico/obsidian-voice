@@ -22,7 +22,7 @@ _SEAM_LOOKBACK = 60
 _MIN_WORD_BLOCK = 12
 _MAX_SEAM_MISSES = 10
 _MAX_HEAD_GAP = 6
-_GENERIC_SPEAKER = re.compile(r"^speaker\s+\d+$", re.IGNORECASE)
+_GENERIC_SPEAKER = re.compile(r"^speaker\s+(\d+)$", re.IGNORECASE)
 _FILLER_WORDS = frozenset({"um", "uh", "er", "ah", "hmm"})
 
 
@@ -97,8 +97,10 @@ def stitch_transcripts(
     """Concatenate chunk transcripts, drop each overlapped prefix, and unify speaker labels.
 
     Labels are per chunk. A fuzzy word match on the overlap joins `(chunk, label)` nodes.
+    Same-label matches count, so one mismatched line cannot rename the speaker.
     A later seam extends that chain, so three chunks collapse to one display name.
     A real name wins over `Speaker N`. Two different real names are left alone.
+    An unjoined `Speaker N` takes the next free number so two chunks cannot share it.
     """
     if not segments:
         return []
@@ -110,6 +112,7 @@ def stitch_transcripts(
                 names.add(index, line.speaker)
 
     drops = _seam_drops(segments, names, lookback=lookback)
+    names.separate_generic_labels()
 
     stitched: list[VoiceTranscriptLine] = []
     for index, segment in enumerate(segments):
@@ -228,12 +231,16 @@ def _mutual_label_pairs(
     nxt: list[VoiceTranscriptLine],
     pairs: list[tuple[int, int]],
 ) -> list[tuple[str, str]]:
-    """Label pairs each side agrees on. A tie is left unjoined."""
+    """Label pairs each side agrees on. A tie or a minority cross-join is left unjoined.
+
+    Same-label overlap lines count. They keep one speaker's chain connected across
+    chunks, and they outvote a single line that picked a different label.
+    """
     votes: dict[tuple[str, str], int] = {}
     for prev_i, next_i in pairs:
         left = prev[prev_i].speaker.strip()
         right = nxt[next_i].speaker.strip()
-        if not left or not right or left == right:
+        if not left or not right:
             continue
         votes[(left, right)] = votes.get((left, right), 0) + 1
 
@@ -246,19 +253,35 @@ def _mutual_label_pairs(
     agreed: list[tuple[str, str]] = []
     for left, options in by_prev.items():
         options.sort(key=lambda item: item[1], reverse=True)
-        if len(options) > 1 and options[0][1] == options[1][1]:
+        if not _vote_majority(options):
             continue
         right = options[0][0]
         back = sorted(by_next[right], key=lambda item: item[1], reverse=True)
-        if len(back) > 1 and back[0][1] == back[1][1]:
+        if not _vote_majority(back) or back[0][0] != left:
             continue
-        if back[0][0] == left:
-            agreed.append((left, right))
+        agreed.append((left, right))
     return agreed
 
 
+def _vote_majority(options: list[tuple[str, int]]) -> bool:
+    """Winner has more votes than the runner-up and more than half of this label."""
+    if not options:
+        return False
+    winner = options[0][1]
+    runner = options[1][1] if len(options) > 1 else 0
+    total = sum(count for _, count in options)
+    return winner > runner and winner * 2 > total
+
+
 def _generic_speaker(label: str) -> bool:
-    return _GENERIC_SPEAKER.match(label.strip()) is not None
+    return _speaker_number(label) is not None
+
+
+def _speaker_number(label: str) -> int | None:
+    match = _GENERIC_SPEAKER.match(label.strip())
+    if match is None:
+        return None
+    return int(match.group(1))
 
 
 def _same_person(left: str, right: str) -> bool:
@@ -323,6 +346,48 @@ class _SpeakerChains:
         self._display[left] = canon
         if canon != later or canon != earlier:
             logger.info("Speaker seam joined %r + %r -> %r", earlier, later, canon)
+
+    def separate_generic_labels(self) -> None:
+        """Give each unjoined Speaker N root its own number.
+
+        Joined chunks share one root and keep one label. Two chunks that both say
+        Speaker 1 and never join would otherwise print as the same person.
+        """
+        roots: list[tuple[int, str]] = []
+        seen: set[tuple[int, str]] = set()
+        for key in self._parent:
+            root = self.find(*key)
+            if root in seen:
+                continue
+            seen.add(root)
+            roots.append(root)
+        roots.sort()
+
+        claimed: set[str] = set()
+        used_numbers: set[int] = set()
+        pending: list[tuple[int, str]] = []
+        for root in roots:
+            label = self._display[root]
+            number = _speaker_number(label)
+            if number is None:
+                continue
+            key = label.casefold()
+            if key in claimed:
+                pending.append(root)
+                continue
+            claimed.add(key)
+            used_numbers.add(number)
+
+        next_number = 1
+        for root in pending:
+            while next_number in used_numbers:
+                next_number += 1
+            original = self._display[root]
+            minted = f"Speaker {next_number}"
+            self._display[root] = minted
+            used_numbers.add(next_number)
+            next_number += 1
+            logger.info("Speaker label split %r -> %r", original, minted)
 
 
 def _unique_keep_order(values: list[str]) -> list[str]:

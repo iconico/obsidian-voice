@@ -159,6 +159,72 @@ def test_stitch_does_not_pull_an_unjoined_earlier_speaker_into_a_later_chain():
     ]
 
 
+_ACCOUNTING = (
+    "maria explains the accounting workflow and how the invoices get matched "
+    "to purchase orders each week"
+)
+_INBOX = (
+    "she walks through the email distribution lists and how requests get lost "
+    "inside the company inbox"
+)
+_SCHEDULING = (
+    "bob describes the field techs and the scheduling database that still needs "
+    "a mobile application for contractors"
+)
+_SCHEDULING_NEXT = (
+    "the field scheduling stays manual until the tech database and the mobile "
+    "application for contractors are actually built"
+)
+
+
+def test_stitch_same_label_votes_block_one_mislabeled_line():
+    first = [
+        _line(_ACCOUNTING, "Maria"),
+        _line(_INBOX, "Maria"),
+        _line(_SCHEDULING, "Maria"),
+    ]
+    second = [
+        _line(_ACCOUNTING, "Maria"),
+        _line(_INBOX, "Maria"),
+        _line(_SCHEDULING, "Speaker 1"),
+        _line(_SCHEDULING_NEXT, "Speaker 1"),
+    ]
+    stitched = stitch_transcripts([first, second])
+    assert [line.speaker for line in stitched] == ["Maria", "Maria", "Maria", "Speaker 1"]
+    assert stitched[-1].text == _SCHEDULING_NEXT
+
+
+_WAREHOUSE = (
+    "the opening chunk only talks about the warehouse tour and the loading dock schedule today"
+)
+_INVOICES = (
+    "a different voice in the next chunk talks about invoices and the month end close"
+)
+_HIRING = "second voice covers the hiring plan and the vendor shortlist for monday morning"
+
+
+def test_stitch_splits_unjoined_copies_of_the_same_speaker_label():
+    first = [_line(_WAREHOUSE, "Speaker 1"), _line("then that voice adds a note about the friday pickup window", "Speaker 1")]
+    second = [_line(_INVOICES, "Speaker 1")]
+    stitched = stitch_transcripts([first, second])
+    assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 1", "Speaker 2"]
+
+
+def test_stitch_renumbers_around_a_generic_label_already_in_use():
+    first = [_line(_WAREHOUSE, "Speaker 1"), _line(_HIRING, "Speaker 2")]
+    second = [_line(_INVOICES, "Speaker 1")]
+    stitched = stitch_transcripts([first, second])
+    assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 2", "Speaker 3"]
+
+
+def test_stitch_same_label_overlap_keeps_the_speaker_chain():
+    first = [_line(_HIRE, "Speaker 1"), _line("opening stays in the first chunk today", "Speaker 1")]
+    second = [_line(_HIRE_NEXT, "Speaker 1"), _line(_RESUMES, "Speaker 1")]
+    third = [_line(_RESUMES_NEXT, "Pat"), _line("closing stays", "Pat")]
+    stitched = stitch_transcripts([first, second, third])
+    assert {line.speaker for line in stitched} == {"Pat"}
+
+
 def test_stitch_prefers_full_name_when_overlap_matches():
     first = [_line(_HIRE, "Pat"), _line("opening", "Pat")]
     second = [_line(_HIRE_NEXT, "Pat Lee"), _line("later", "Pat Lee")]
