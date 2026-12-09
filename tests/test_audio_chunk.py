@@ -78,6 +78,28 @@ def test_stitch_transcripts_drops_overlap():
     ]
 
 
+def test_stitch_joins_an_eight_word_overlap():
+    spoken = "alpha bravo charlie delta echo foxtrot golf hotel"
+    first = [_line(spoken, "Speaker 1")]
+    second = [
+        _line(f"{spoken} india", "Pat"),
+        _line("after the seam the second chunk continues alone", "Pat"),
+    ]
+    stitched = stitch_transcripts([first, second])
+    assert [line.speaker for line in stitched] == ["Pat", "Pat"]
+
+
+def test_stitch_ignores_a_seven_word_overlap():
+    spoken = "alpha bravo charlie delta echo foxtrot golf"
+    first = [_line(spoken, "Speaker 1")]
+    second = [
+        _line(spoken, "Bob"),
+        _line("later the second chunk keeps going without a long overlap", "Bob"),
+    ]
+    stitched = stitch_transcripts([first, second])
+    assert [line.speaker for line in stitched] == ["Speaker 1", "Bob"]
+
+
 def test_stitch_joins_real_name_back_across_a_paraphrased_seam():
     first = [
         _line("only the opening belongs to the first chunk", "Speaker 1"),

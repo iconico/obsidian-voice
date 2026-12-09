@@ -5,7 +5,12 @@ from unittest.mock import MagicMock, patch
 
 from src.config import Settings
 from src.models import MeetingPayload, VoiceTranscriptLine
-from src.processing.native_audio import NativeAudioTranscriber, Pass1bDraft, load_prompt
+from src.processing.native_audio import (
+    NativeAudioTranscriber,
+    Pass1bDraft,
+    load_prompt,
+    prior_speaker_note,
+)
 
 
 def _payload(text: str) -> MeetingPayload:
@@ -66,6 +71,10 @@ def test_long_audio_chunks_and_merges(mock_probe, mock_split, tmp_path):
     result = transcriber._transcribe_source(local_path=source)
 
     assert transcriber._transcribe_part.call_count == 2
+    first_call, second_call = transcriber._transcribe_part.call_args_list
+    assert first_call.kwargs["prior"] == ""
+    assert "Labels already in use: Speaker 1" in second_call.kwargs["prior"]
+    assert "Speaker 1: hello overlap" in second_call.kwargs["prior"]
     assert "hello overlap" in result.summary
     assert "overlap world" in result.summary
     mock_probe.assert_called()
@@ -130,6 +139,7 @@ def test_truncated_chunk_splits_again(mock_probe, tmp_path):
 def test_pass1_and_preflight_prompts_load_from_markdown():
     pass1 = load_prompt("pass1")
     assert "{spelling}" in pass1
+    assert "{prior}" in pass1
     assert "has_speech" in pass1
     assert "transcript" in pass1
     assert '{"task"' not in pass1
@@ -148,6 +158,39 @@ def test_pass1b_prompt_uses_vault_synthesis_not_sentence_count():
     assert "2-4 sentence" not in prompt
     assert "Keep the summary to one paragraph." in prompt
     assert "**Speaker 1:** hello" in prompt
+
+
+def test_prior_speaker_note_keeps_the_overlap_tail():
+    lines = [
+        VoiceTranscriptLine(speaker="Nico", text=f"turn {index}")
+        for index in range(20)
+    ]
+    lines.append(VoiceTranscriptLine(speaker="Maria", text="the overlap line"))
+    note = prior_speaker_note(lines)
+    assert "Nico: turn 0" not in note
+    assert "Nico: turn 8" not in note
+    assert "Nico: turn 9" in note
+    assert "Maria: the overlap line" in note
+    assert note.index("Labels already in use: Nico, Maria") < note.index("Nico: turn 9")
+
+
+def test_prior_speaker_note_empty_without_turns():
+    assert prior_speaker_note([]) == ""
+    assert prior_speaker_note([VoiceTranscriptLine(speaker=" ", text="  ")]) == ""
+
+
+def test_pass1a_prompt_includes_prior_speaker_labels():
+    transcriber = _transcriber()
+    note = prior_speaker_note(
+        [
+            VoiceTranscriptLine(speaker="Maria", text="the invoices go to the shared list"),
+            VoiceTranscriptLine(speaker="Bob", text="that list loses the request"),
+        ]
+    )
+    prompt = transcriber._build_prompt(prior=note)
+    assert "Labels already in use: Maria, Bob" in prompt
+    assert "Maria: the invoices go to the shared list" in prompt
+    assert "Do not summarize" in prompt
 
 
 def test_pass1a_prompt_omits_synthesis_rules():
