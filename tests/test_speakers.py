@@ -610,6 +610,76 @@ def test_label_that_is_already_a_name_adopts_the_roster_form():
     assert resolved.assignments[0].source == "model"
 
 
+def test_raw_first_name_uses_the_roster_when_the_model_skips_it():
+    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale", known_people=("Bob Kolb",)))
+    payload = _payload(
+        ("Nico", "I'll send the notes."),
+        ("Bob", "Sounds good."),
+        ("Speaker 1", "Yeah."),
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta("Bob Maria"),
+        cfg,
+        model=_seating_model({"Speaker 1": ""}),
+    )
+    assert [line.speaker for line in resolved.payload.transcript] == [
+        "Nico Westerdale",
+        "Bob Kolb",
+        "Speaker 1",
+    ]
+    nico = next(item for item in resolved.assignments if item.raw_label == "Nico")
+    bob = next(item for item in resolved.assignments if item.raw_label == "Bob")
+    assert nico.source == "label"
+    assert nico.confidence == 1.0
+    assert bob.label == "Bob Kolb"
+    assert bob.source == "label"
+
+
+def test_raw_first_name_stays_when_two_people_share_it():
+    cfg = _config(speakers=_speakers(known_people=("Bob Hale", "Bob Waghorne")))
+    payload = _payload(("Bob", "I'll take the high level."))
+    resolved = resolve_speakers(payload, _meta(), cfg, model=_seating_model({}))
+    assert resolved.payload.transcript[0].speaker == "Bob"
+    assert resolved.assignments[0].source == "unmapped"
+
+
+def test_shared_name_note_includes_a_label_that_already_matches():
+    payload = _payload(
+        ("Speaker 2", "The inbox loses the request."),
+        ("Maria", "We can triage that mailbox."),
+        entities=["Maria"],
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta(),
+        _config(),
+        model=_seating_model({"Speaker 2": "Maria", "Maria": "Maria"}),
+    )
+    assert "Maria is on more than one label (Speaker 2, Maria)." in resolved.review_notes
+
+
+def test_shared_name_note_follows_the_supervisor():
+    class FakeModel:
+        def complete_json(self, **kwargs: object) -> str:
+            system = str(kwargs.get("system", ""))
+            if "people supported by the notes" in system:
+                return '{"speakers":[{"raw_label":"Speaker 1","name":"Nico Westerdale","confidence":0.95}]}'
+            return (
+                '{"refinements":[{"raw_label":"Speaker 3","new_label":"Nico Westerdale","reason":"same voice"}],'
+                '"orphan_assignments":[],"review_notes":[]}'
+            )
+
+    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale"))
+    payload = _payload(
+        ("Speaker 1", "I'll send the notes."),
+        ("Speaker 3", "Thanks."),
+    )
+    resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(payload, _meta())
+    assert resolved.payload.transcript[1].speaker == "Nico Westerdale"
+    assert "Nico Westerdale is on more than one label (Speaker 1, Speaker 3)." in resolved.review_notes
+
+
 def test_seating_model_reads_the_full_transcript():
     seen: dict[str, str] = {}
     payload = MeetingPayload(

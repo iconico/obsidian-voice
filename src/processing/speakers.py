@@ -268,9 +268,16 @@ class SpeakerResolver:
                 notes=context_notes,
             )
             review_notes.extend(failed)
+        self._map_named_labels(
+            payload,
+            roster,
+            mapped,
+            extra_attrs,
+            title=metadata.title,
+            notes=context_notes,
+        )
 
         assignments = self._assignments(payload, mapped, extra_attrs)
-        review_notes.extend(_shared_name_notes(assignments))
         line_overrides: dict[int, str] = {}
         if self.model is not None and any(item.source == "unmapped" for item in assignments):
             assignments, line_overrides, audited = self._supervisor_audit(
@@ -279,6 +286,7 @@ class SpeakerResolver:
                 assignments,
             )
             review_notes.extend(audited)
+        review_notes.extend(_shared_name_notes(assignments))
 
         return ResolvedSpeakers(
             self._apply(payload, assignments, line_overrides),
@@ -388,6 +396,35 @@ class SpeakerResolver:
                 "model",
             )
         return updated, extra_attrs, review_notes
+
+    def _map_named_labels(
+        self,
+        payload: MeetingPayload,
+        roster: SpeakerRoster,
+        mapped: dict[str, _MapHit],
+        extra_attrs: dict[str, SpeakerAttributes],
+        *,
+        title: str,
+        notes: str,
+    ) -> None:
+        """Map a raw first name the model left alone onto the one roster person it names.
+
+        Pass 1 sometimes writes ``Nico`` instead of ``Speaker 1``. Seating often skips
+        a label that already looks like a name, which left ``Nico`` beside ``Nico Westerdale``.
+        """
+        haystack = _speaker_haystack(title, notes, payload)
+        for label in unique_labels(payload):
+            if not label.strip() or label in mapped or _generic_label(label):
+                continue
+            hint = roster.match_spoken(label)
+            if hint is None or not _roster_hit_grounded(hint, haystack):
+                continue
+            attrs = extra_attrs.get(label, SpeakerAttributes())
+            mapped[label] = _MapHit(
+                replace(hint, attributes=hint.attributes.merge(attrs)),
+                1.0,
+                "label",
+            )
 
     def _supervisor_audit(
         self,
@@ -740,10 +777,14 @@ def _adopt(roster: SpeakerRoster, name: str, source: str) -> SpeakerHint:
     return roster.get(name) or hint
 
 
+def _generic_label(label: str) -> bool:
+    return re.fullmatch(r"speaker\s+\d+", label.strip(), flags=re.IGNORECASE) is not None
+
+
 def _shared_name_notes(assignments: tuple[SpeakerAssignment, ...]) -> list[str]:
     grouped: dict[str, list[str]] = {}
     for item in assignments:
-        if item.source == "unmapped" or item.label == item.raw_label:
+        if item.source == "unmapped":
             continue
         grouped.setdefault(item.label, []).append(item.raw_label)
     notes: list[str] = []
