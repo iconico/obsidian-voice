@@ -115,9 +115,9 @@ def test_calendar_hints_are_the_same_slot():
 
 def test_self_id_ignores_im_not_mistaken_and_im_asking_because():
     payload = _payload(
-        ("Speaker 1", "I'm good. I'm in Spain. If I'm not mistaken, Bob is here."),
+        ("Speaker 1", "I'm good. I'm in room 1. If I'm not mistaken, Bea is here."),
         ("Speaker 2", "I'm asking because you see. My name is Maxim, I am project coordinator."),
-        entities=["Pat", "Maxim", "Bob"],
+        entities=["Pat", "Maxim", "Bea"],
     )
     resolved = resolve_speakers(payload, _meta("Acme vendor discovery"), _config())
     labels = [line.speaker for line in resolved.payload.transcript]
@@ -397,10 +397,10 @@ def test_supervisor_refines_label_and_assigns_orphans():
             return "{}"
 
     payload = _payload(
-        ("Speaker 1", "Hey Bob."),
+        ("Speaker 1", "Line 1."),
         ("Speaker 2", "Hi mama."),
         ("Speaker 1", "You have a friend behind you."),
-        ("Speaker 1", "Yeah, I'm here."),  # This is the orphan Bob
+        ("Speaker 1", "Yeah, I'm here."),
         entities=["Jordan Hale", "Pat Lee"],
     )
     cfg = _config(speakers=_speakers(recorder_name="Pat Lee", known_people=("Jordan Hale",)))
@@ -433,19 +433,19 @@ def test_short_heard_name_promotes_to_recorder_full_name():
 
 
 def test_known_people_promotes_first_name():
-    cfg = _config(speakers=_speakers(known_people=("Bob Hale",)))
+    cfg = _config(speakers=_speakers(known_people=("Bea Three",)))
     payload = _payload(
-        ("Speaker 1", "I'll take the high level."),
-        ("Speaker 2", "Thanks, Bob."),
-        entities=["Bob"],
+        ("Speaker 1", "Line 1."),
+        ("Speaker 2", "Thanks, Bea."),
+        entities=["Bea"],
     )
     resolved = resolve_speakers(
         payload,
         _meta(),
         cfg,
-        model=_seating_model({"Speaker 1": "Bob Hale"}),
+        model=_seating_model({"Speaker 1": "Bea Three"}),
     )
-    assert resolved.payload.transcript[0].speaker == "Bob Hale"
+    assert resolved.payload.transcript[0].speaker == "Bea Three"
 
 
 def test_notes_name_beats_unrelated_known_person():
@@ -454,26 +454,26 @@ def test_notes_name_beats_unrelated_known_person():
             if "people supported by the notes" in str(kwargs.get("system", "")):
                 return (
                     '{"speakers":['
-                    '{"raw_label":"Speaker 1","name":"Nico Westerdale","confidence":0.95},'
-                    '{"raw_label":"Speaker 2","name":"Edward Ioffe","confidence":0.9}'
+                    '{"raw_label":"Speaker 1","name":"Ada One","confidence":0.95},'
+                    '{"raw_label":"Speaker 2","name":"Dee Six","confidence":0.9}'
                     "]}"
                 )
             return '{"refinements":[],"orphan_assignments":[],"review_notes":[]}'
 
     payload = _payload(
-        ("Speaker 1", "Can you share the Jira board?"),
-        ("Speaker 2", "Ron hired me to run product. I don't read code."),
+        ("Speaker 1", "Can you share board 1?"),
+        ("Speaker 2", "Cal hired me to run item 1. I do not read code."),
     )
-    notes = "- **Edward Ioffe** — product manager, Jira\n- **Ron Vogl** — chief executive"
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale", known_people=("Bob Kolb",)))
+    notes = "- **Dee Six**, role 1, tool 1\n- **Cal Five**, role 2"
+    cfg = _config(speakers=_speakers(recorder_name="Ada One", known_people=("Bea Two",)))
     resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(
         payload,
-        _meta("eLogger Ed Nico Jira permissions"),
+        _meta("Client 1 Dee Ada tool 1"),
         notes=notes,
     )
     assert [line.speaker for line in resolved.payload.transcript] == [
-        "Nico Westerdale",
-        "Edward Ioffe",
+        "Ada One",
+        "Dee Six",
     ]
 
 
@@ -481,18 +481,18 @@ def test_known_person_absent_from_notes_is_not_seated():
     class FakeModel:
         def complete_json(self, **kwargs: object) -> str:
             if "people supported by the notes" in str(kwargs.get("system", "")):
-                return '{"speakers":[{"raw_label":"Speaker 2","name":"Bob Kolb","confidence":0.9}]}'
+                return '{"speakers":[{"raw_label":"Speaker 2","name":"Bea Two","confidence":0.9}]}'
             return '{"refinements":[],"orphan_assignments":[],"review_notes":[]}'
 
     payload = _payload(
-        ("Speaker 1", "Can you share the Jira board?"),
-        ("Speaker 2", "Ron hired me to run product."),
+        ("Speaker 1", "Can you share board 1?"),
+        ("Speaker 2", "Cal hired me to run item 1."),
     )
-    notes = "- **Edward Ioffe** — product manager, Jira"
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale", known_people=("Bob Kolb",)))
+    notes = "- **Dee Six**, role 1, tool 1"
+    cfg = _config(speakers=_speakers(recorder_name="Ada One", known_people=("Bea Two",)))
     resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(
         payload,
-        _meta("eLogger Ed Nico Jira permissions"),
+        _meta("Client 1 Dee Ada tool 1"),
         notes=notes,
     )
     assert resolved.payload.transcript[1].speaker == "Speaker 2"
@@ -500,163 +500,163 @@ def test_known_person_absent_from_notes_is_not_seated():
 
 def test_misheard_surname_yields_to_rag_hint():
     payload = _payload(
-        ("Bob Cole", "I'll take the high level."),
-        ("Cody Ogiden", "Thanks."),
-        entities=["Bob Cole", "Cody Ogiden"],
+        ("Bea Nine", "Line 1."),
+        ("Eve Seven", "Line 2."),
+        entities=["Bea Nine", "Eve Seven"],
     )
     resolved = resolve_speakers(
         payload,
         _meta(),
         _config(),
-        hints=(SpeakerHint(name="Bob Kolb", source="rag"),),
-        model=_seating_model({"Bob Cole": "Bob Kolb", "Cody Ogiden": "Cody Ogiden"}),
+        hints=(SpeakerHint(name="Bea Two", source="rag"),),
+        model=_seating_model({"Bea Nine": "Bea Two", "Eve Seven": "Eve Seven"}),
     )
-    assert resolved.payload.transcript[0].speaker == "Bob Kolb"
-    assert resolved.payload.transcript[1].speaker == "Cody Ogiden"
+    assert resolved.payload.transcript[0].speaker == "Bea Two"
+    assert resolved.payload.transcript[1].speaker == "Eve Seven"
 
 
 def test_ambiguous_first_name_stays_unmapped():
-    cfg = _config(speakers=_speakers(known_people=("Bob Hale",)))
+    cfg = _config(speakers=_speakers(known_people=("Bea Three",)))
     payload = _payload(
-        ("Speaker 1", "I'll take the high level."),
-        ("Speaker 2", "Thanks, Bob."),
-        entities=["Bob"],
+        ("Speaker 1", "Line 1."),
+        ("Speaker 2", "Thanks, Bea."),
+        entities=["Bea"],
     )
-    resolved = resolve_speakers(payload, _meta(), cfg, hints=calendar_hints(["Bob Waghorne"]))
+    resolved = resolve_speakers(payload, _meta(), cfg, hints=calendar_hints(["Bea Four"]))
     assert resolved.payload.transcript[0].speaker == "Speaker 1"
 
 
 def test_first_name_does_not_link_unique_people_file(tmp_path: Path):
     people = tmp_path / "People"
     people.mkdir()
-    (people / "Michael Scappa.md").write_text("# Michael Scappa\n", encoding="utf-8")
+    (people / "Fay Eight.md").write_text("# Fay Eight\n", encoding="utf-8")
     cfg = _config(entity_roots=(EntityRoot(path="People", entity_type="person"),))
-    payload = _payload(("Speaker 1", "I'm Michael."), entities=["Michael"])
+    payload = _payload(("Speaker 1", "I'm Fay."), entities=["Fay"])
     resolved = resolve_speakers(
         payload,
         _meta(),
         cfg,
         tmp_path,
-        model=_seating_model({"Speaker 1": "Michael"}),
+        model=_seating_model({"Speaker 1": "Fay"}),
     )
-    assert resolved.payload.transcript[0].speaker == "Michael"
+    assert resolved.payload.transcript[0].speaker == "Fay"
     assert resolved.assignments[0].person_path is None
 
 
 def test_hi_comma_on_the_opening_seats_the_next_speaker():
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale"))
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
     payload = _payload(
-        ("Speaker 1", "Hi, Ron."),
+        ("Speaker 1", "Hi, Cal."),
         ("Speaker 2", "Hi."),
-        entities=["Ron Vogl"],
+        entities=["Cal Five"],
     )
     resolved = resolve_speakers(
         payload,
-        _meta("ELogger kickoff"),
+        _meta("Call 1"),
         cfg,
-        model=_seating_model({"Speaker 1": "Nico Westerdale", "Speaker 2": "Ron Vogl"}),
+        model=_seating_model({"Speaker 1": "Ada One", "Speaker 2": "Cal Five"}),
     )
     assert [line.speaker for line in resolved.payload.transcript] == [
-        "Nico Westerdale",
-        "Ron Vogl",
+        "Ada One",
+        "Cal Five",
     ]
     assert resolved.assignments[1].source == "model"
     assert resolved.assignments[0].source == "model"
 
 
 def test_split_labels_from_a_kickoff_intro_share_full_names():
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale"))
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
     payload = _payload(
-        ("Speaker 1", "Kickoff call meeting with Ron from eLogger."),
-        ("Speaker 1", "Hi, Ron."),
+        ("Speaker 1", "Call 1 with Cal from Client 1."),
+        ("Speaker 1", "Hi, Cal."),
         ("Speaker 2", "Hi."),
-        ("Ron", "There's lots of toxic problems."),
-        ("Nico", "Okay. Well, thank you for the trust."),
-        entities=["Ron Vogl", "Nico Westerdale", "Andrew", "Jane"],
+        ("Cal", "Line 4."),
+        ("Ada", "Line 5."),
+        entities=["Cal Five", "Ada One", "Person 8", "Person 9"],
     )
     resolved = resolve_speakers(
         payload,
-        _meta("ELogger kickoff"),
+        _meta("Call 1"),
         cfg,
         model=_seating_model(
             {
-                "Speaker 1": "Nico Westerdale",
-                "Speaker 2": "Ron Vogl",
-                "Ron": "Ron Vogl",
-                "Nico": "Nico Westerdale",
+                "Speaker 1": "Ada One",
+                "Speaker 2": "Cal Five",
+                "Cal": "Cal Five",
+                "Ada": "Ada One",
             }
         ),
     )
     assert {line.speaker for line in resolved.payload.transcript} == {
-        "Nico Westerdale",
-        "Ron Vogl",
+        "Ada One",
+        "Cal Five",
     }
     assert any("more than one label" in note for note in resolved.review_notes)
 
 
 def test_label_that_is_already_a_name_adopts_the_roster_form():
     payload = _payload(
-        ("Ron", "The company is about 25 years old."),
-        ("Nico", "Mhm."),
-        entities=["Ron Vogl", "Nico Westerdale"],
+        ("Cal", "Line 1."),
+        ("Ada", "Line 2."),
+        entities=["Cal Five", "Ada One"],
     )
     resolved = resolve_speakers(
         payload,
         _meta(),
         _config(),
-        model=_seating_model({"Ron": "Ron Vogl", "Nico": "Nico Westerdale"}),
+        model=_seating_model({"Cal": "Cal Five", "Ada": "Ada One"}),
     )
-    assert [line.speaker for line in resolved.payload.transcript] == ["Ron Vogl", "Nico Westerdale"]
+    assert [line.speaker for line in resolved.payload.transcript] == ["Cal Five", "Ada One"]
     assert resolved.assignments[0].source == "model"
 
 
 def test_raw_first_name_uses_the_roster_when_the_model_skips_it():
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale", known_people=("Bob Kolb",)))
+    cfg = _config(speakers=_speakers(recorder_name="Ada One", known_people=("Bea Two",)))
     payload = _payload(
-        ("Nico", "I'll send the notes."),
-        ("Bob", "Sounds good."),
-        ("Speaker 1", "Yeah."),
+        ("Ada", "Line 1."),
+        ("Bea", "Line 2."),
+        ("Speaker 1", "03"),
     )
     resolved = resolve_speakers(
         payload,
-        _meta("Bob Maria"),
+        _meta("Call 1"),
         cfg,
         model=_seating_model({"Speaker 1": ""}),
     )
     assert [line.speaker for line in resolved.payload.transcript] == [
-        "Nico Westerdale",
-        "Bob Kolb",
+        "Ada One",
+        "Bea Two",
         "Speaker 1",
     ]
-    nico = next(item for item in resolved.assignments if item.raw_label == "Nico")
-    bob = next(item for item in resolved.assignments if item.raw_label == "Bob")
-    assert nico.source == "label"
-    assert nico.confidence == 1.0
-    assert bob.label == "Bob Kolb"
-    assert bob.source == "label"
+    ada = next(item for item in resolved.assignments if item.raw_label == "Ada")
+    bea = next(item for item in resolved.assignments if item.raw_label == "Bea")
+    assert ada.source == "label"
+    assert ada.confidence == 1.0
+    assert bea.label == "Bea Two"
+    assert bea.source == "label"
 
 
 def test_raw_first_name_stays_when_two_people_share_it():
-    cfg = _config(speakers=_speakers(known_people=("Bob Hale", "Bob Waghorne")))
-    payload = _payload(("Bob", "I'll take the high level."))
+    cfg = _config(speakers=_speakers(known_people=("Bea Three", "Bea Four")))
+    payload = _payload(("Bea", "Line 1."))
     resolved = resolve_speakers(payload, _meta(), cfg, model=_seating_model({}))
-    assert resolved.payload.transcript[0].speaker == "Bob"
+    assert resolved.payload.transcript[0].speaker == "Bea"
     assert resolved.assignments[0].source == "unmapped"
 
 
 def test_shared_name_note_includes_a_label_that_already_matches():
     payload = _payload(
-        ("Speaker 2", "The inbox loses the request."),
-        ("Maria", "We can triage that mailbox."),
-        entities=["Maria"],
+        ("Speaker 2", "Line 1."),
+        ("Gia", "Line 2."),
+        entities=["Gia"],
     )
     resolved = resolve_speakers(
         payload,
         _meta(),
         _config(),
-        model=_seating_model({"Speaker 2": "Maria", "Maria": "Maria"}),
+        model=_seating_model({"Speaker 2": "Gia", "Gia": "Gia"}),
     )
-    assert "Maria is on more than one label (Speaker 2, Maria)." in resolved.review_notes
+    assert "Gia is on more than one label (Speaker 2, Gia)." in resolved.review_notes
 
 
 def test_shared_name_note_follows_the_supervisor():
@@ -664,20 +664,20 @@ def test_shared_name_note_follows_the_supervisor():
         def complete_json(self, **kwargs: object) -> str:
             system = str(kwargs.get("system", ""))
             if "people supported by the notes" in system:
-                return '{"speakers":[{"raw_label":"Speaker 1","name":"Nico Westerdale","confidence":0.95}]}'
+                return '{"speakers":[{"raw_label":"Speaker 1","name":"Ada One","confidence":0.95}]}'
             return (
-                '{"refinements":[{"raw_label":"Speaker 3","new_label":"Nico Westerdale","reason":"same voice"}],'
+                '{"refinements":[{"raw_label":"Speaker 3","new_label":"Ada One","reason":"same voice"}],'
                 '"orphan_assignments":[],"review_notes":[]}'
             )
 
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale"))
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
     payload = _payload(
-        ("Speaker 1", "I'll send the notes."),
-        ("Speaker 3", "Thanks."),
+        ("Speaker 1", "Line 1."),
+        ("Speaker 3", "Line 2."),
     )
     resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(payload, _meta())
-    assert resolved.payload.transcript[1].speaker == "Nico Westerdale"
-    assert "Nico Westerdale is on more than one label (Speaker 1, Speaker 3)." in resolved.review_notes
+    assert resolved.payload.transcript[1].speaker == "Ada One"
+    assert "Ada One is on more than one label (Speaker 1, Speaker 3)." in resolved.review_notes
 
 
 def test_seating_model_reads_the_full_transcript():
@@ -726,13 +726,13 @@ def test_cut_off_speaker_json_is_retried_once():
             self.seating_calls += 1
             if self.seating_calls == 1:
                 raise RuntimeError("Invalid JSON: EOF while parsing a string at line 10")
-            return '{"speakers":[{"raw_label":"Speaker 1","name":"Chris","confidence":0.95}]}'
+            return '{"speakers":[{"raw_label":"Speaker 1","name":"Ivy Eleven","confidence":0.95}]}'
 
     model = FakeModel()
-    payload = _payload(("Speaker 1", "Hey Chris."), entities=["Chris"])
-    resolved = SpeakerResolver(_config(), model=model).resolve(payload, _meta("Chris elogger"))
+    payload = _payload(("Speaker 1", "Line 1."), entities=["Ivy Eleven"])
+    resolved = SpeakerResolver(_config(), model=model).resolve(payload, _meta("Call 1"))
     assert model.seating_calls == 2
-    assert resolved.payload.transcript[0].speaker == "Chris"
+    assert resolved.payload.transcript[0].speaker == "Ivy Eleven"
     assert resolved.review_notes == ()
 
 
@@ -751,9 +751,9 @@ def test_model_does_not_adopt_it_from_this_is_it():
     payload = _payload(("Speaker 1", "This is it, we are ready."))
     resolved = resolve_speakers(
         payload,
-        _meta("Darnell Brown and Nico Westerdale"),
-        _config(speakers=_speakers(recorder_name="Nico Westerdale")),
-        notes="Darnell and Nico talked with the team about the plan.",
+        _meta("Hal Ten and Ada One"),
+        _config(speakers=_speakers(recorder_name="Ada One")),
+        notes="Hal and Ada talked about item 1.",
         model=_seating_model({"Speaker 1": "It"}),
     )
     assert resolved.payload.transcript[0].speaker == "Speaker 1"
@@ -797,16 +797,16 @@ def test_exact_people_file_uses_full_stem(tmp_path: Path):
 
 def test_repair_keeps_finished_speaker_rows_and_drops_the_cut_off_one():
     repaired = repair_json(
-        '{"speakers":[{"raw_label":"Speaker 1","name":"Nico Westerdale","confidence":0.95},'
-        '{"raw_label":"Speaker 2","name":"Ch'
+        '{"speakers":[{"raw_label":"Speaker 1","name":"Ada One","confidence":0.95},'
+        '{"raw_label":"Speaker 2","name":"Iv'
     )
     assert repaired is not None
-    assert "Nico Westerdale" in repaired
+    assert "Ada One" in repaired
     assert "Speaker 2" not in repaired
 
 
 def test_repair_returns_none_when_the_first_row_is_cut_off():
-    assert repair_json('{"speakers":[{"raw_label":"Speaker 1","name":"Ni') is None
+    assert repair_json('{"speakers":[{"raw_label":"Speaker 1","name":"Ad') is None
 
 
 def test_cut_off_seating_keeps_the_finished_name():
@@ -815,13 +815,13 @@ def test_cut_off_seating_keeps_the_finished_name():
             if "Audit meeting transcript" in str(kwargs.get("system", "")):
                 return '{"refinements":[],"orphan_assignments":[],"review_notes":[]}'
             return (
-                '{"speakers":[{"raw_label":"Speaker 1","name":"Nico Westerdale","confidence":0.95},'
-                '{"raw_label":"Speaker 2","name":"Ch'
+                '{"speakers":[{"raw_label":"Speaker 1","name":"Ada One","confidence":0.95},'
+                '{"raw_label":"Speaker 2","name":"Iv'
             )
 
-    payload = _payload(("Speaker 1", "Hello Chris."), ("Speaker 2", "Hey."))
-    cfg = _config(speakers=_speakers(recorder_name="Nico Westerdale"))
-    resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(payload, _meta("Chris elogger"))
-    assert resolved.payload.transcript[0].speaker == "Nico Westerdale"
+    payload = _payload(("Speaker 1", "Line 1."), ("Speaker 2", "Line 2."))
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
+    resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(payload, _meta("Call 1"))
+    assert resolved.payload.transcript[0].speaker == "Ada One"
     assert resolved.payload.transcript[1].speaker == "Speaker 2"
     assert any("Kept the finished rows" in note for note in resolved.review_notes)

@@ -162,16 +162,16 @@ def test_pass1b_prompt_uses_vault_synthesis_not_sentence_count():
 
 def test_prior_speaker_note_keeps_the_overlap_tail():
     lines = [
-        VoiceTranscriptLine(speaker="Nico", text=f"turn {index}")
+        VoiceTranscriptLine(speaker="Person 1", text=f"turn {index}")
         for index in range(20)
     ]
-    lines.append(VoiceTranscriptLine(speaker="Maria", text="the overlap line"))
+    lines.append(VoiceTranscriptLine(speaker="Person 2", text="line 99"))
     note = prior_speaker_note(lines)
-    assert "Nico: turn 0" not in note
-    assert "Nico: turn 8" not in note
-    assert "Nico: turn 9" in note
-    assert "Maria: the overlap line" in note
-    assert note.index("Labels already in use: Nico, Maria") < note.index("Nico: turn 9")
+    assert "Person 1: turn 0" not in note
+    assert "Person 1: turn 8" not in note
+    assert "Person 1: turn 9" in note
+    assert "Person 2: line 99" in note
+    assert note.index("Labels already in use: Person 1, Person 2") < note.index("Person 1: turn 9")
 
 
 def test_prior_speaker_note_empty_without_turns():
@@ -183,13 +183,13 @@ def test_pass1a_prompt_includes_prior_speaker_labels():
     transcriber = _transcriber()
     note = prior_speaker_note(
         [
-            VoiceTranscriptLine(speaker="Maria", text="the invoices go to the shared list"),
-            VoiceTranscriptLine(speaker="Bob", text="that list loses the request"),
+            VoiceTranscriptLine(speaker="Person 1", text="line 1"),
+            VoiceTranscriptLine(speaker="Person 2", text="line 2"),
         ]
     )
     prompt = transcriber._build_prompt(prior=note)
-    assert "Labels already in use: Maria, Bob" in prompt
-    assert "Maria: the invoices go to the shared list" in prompt
+    assert "Labels already in use: Person 1, Person 2" in prompt
+    assert "Person 1: line 1" in prompt
     assert "Do not summarize" in prompt
 
 

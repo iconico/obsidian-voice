@@ -42,7 +42,7 @@ class _Client:
 
 
 def test_thinking_level_is_sent_and_max_tokens_fails_loud():
-    client = _Client(_Response('{"name": "Chris"}', "MAX_TOKENS"))
+    client = _Client(_Response('{"name": "One"}', "MAX_TOKENS"))
     model = GeminiLanguageModel(_settings(), client=client)
     with pytest.raises(RuntimeError, match="Truncated JSON output") as raised:
         model.complete_json(
@@ -52,14 +52,14 @@ def test_thinking_level_is_sent_and_max_tokens_fails_loud():
             max_output_tokens=8192,
             thinking_level="minimal",
         )
-    assert getattr(raised.value, "partial", "") == '{"name": "Chris"}'
+    assert getattr(raised.value, "partial", "") == '{"name": "One"}'
     config = client.models.kwargs["config"]
     assert config.max_output_tokens == 8192
     assert config.thinking_config.thinking_level.value == "MINIMAL"
 
 
 def test_complete_json_returns_text_when_the_answer_finishes():
-    client = _Client(_Response('{"name": "Chris"}', "STOP"))
+    client = _Client(_Response('{"name": "One"}', "STOP"))
     model = GeminiLanguageModel(_settings(), client=client)
     text = model.complete_json(
         system="seat",
@@ -67,4 +67,4 @@ def test_complete_json_returns_text_when_the_answer_finishes():
         schema=_Draft,
         thinking_level="minimal",
     )
-    assert text == '{"name": "Chris"}'
+    assert text == '{"name": "One"}'

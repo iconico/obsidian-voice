@@ -56,19 +56,19 @@ def test_speaker_hints_come_from_retrieved_notes():
         title="Acme",
         text=(
             "---\ncompany: Acme\ncontact_name: Pat Lee\naliases:\n  - Acme Inc\n---\n\n"
-            "Call with [[Bob Kolb]] about [[Microsoft Fabric]].\n"
+            "Call with [[Bea Two]] about [[Product One]].\n"
         ),
     )
     person = VaultSnippet(path="People/Jordan Hale.md", title="Jordan Hale", text="# Jordan Hale\n")
     hints = speaker_hints_from_snippets((client, person), match_path="Clients/Acme.md")
     names = {item.name for item in hints}
-    assert names == {"Pat Lee", "Bob Kolb", "Microsoft Fabric", "Jordan Hale"}
+    assert names == {"Pat Lee", "Bea Two", "Product One", "Jordan Hale"}
     assert {item.source for item in hints} == {"rag"}
 
 
 def test_retrieve_fills_speaker_hints(tmp_path: Path):
     vault = _vault(tmp_path)
-    text = (vault / "Clients" / "Acme.md").read_text(encoding="utf-8") + "\n[[Bob Kolb]]\n"
+    text = (vault / "Clients" / "Acme.md").read_text(encoding="utf-8") + "\n[[Bea Two]]\n"
     note = VaultSnippet(path="Clients/Acme.md", title="Acme", text=text, source="vertex")
 
     def searcher(**_kwargs: object) -> list[VaultSnippet]:
@@ -79,7 +79,7 @@ def test_retrieve_fills_speaker_hints(tmp_path: Path):
         source="preflight",
     )
     assert "Pat Lee" in {item.name for item in pack.speaker_hints}
-    assert "Bob Kolb" in {item.name for item in pack.speaker_hints}
+    assert "Bea Two" in {item.name for item in pack.speaker_hints}
     assert "Acme Inc" not in {item.name for item in pack.speaker_hints}
 
 

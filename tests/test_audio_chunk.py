@@ -16,6 +16,17 @@ def _line(text: str, speaker: str = "Speaker 1") -> VoiceTranscriptLine:
     return VoiceTranscriptLine(speaker=speaker, text=text)
 
 
+def _nums(start: int, count: int) -> str:
+    return " ".join(f"{number:02d}" for number in range(start, start + count))
+
+
+# Shared runs are long enough to cross the seam. Neighboring blocks do not share 8 words.
+_BLOCK = _nums(1, 20)
+_BLOCK_NEXT = _nums(4, 18)
+_BLOCK_B = _nums(30, 16)
+_BLOCK_B_NEXT = _nums(32, 16)
+
+
 def test_plan_windows_short_file_is_one_window():
     assert plan_windows(10 * 60_000, 20 * 60_000, 60_000) == [(0, 10 * 60_000)]
 
@@ -40,245 +51,201 @@ def test_plan_windows_merges_tiny_tail():
 
 
 def test_overlap_prefix_len_exact_seam():
-    prev = [_line("alpha"), _line("bravo"), _line("charlie")]
-    nxt = [_line("bravo"), _line("charlie"), _line("delta")]
+    prev = [_line("01"), _line("02"), _line("03")]
+    nxt = [_line("02"), _line("03"), _line("04")]
     assert overlap_prefix_len(prev, nxt) == 2
 
 
 def test_overlap_prefix_len_fuzzy_containment():
-    prev = [_line("We should follow up with Kevin Rogers tomorrow.")]
-    nxt = [_line("follow up with Kevin Rogers tomorrow.")]
+    prev = [_line(_nums(1, 9))]
+    nxt = [_line(_nums(4, 6))]
     assert overlap_prefix_len(prev, nxt) == 1
 
 
-_HIRE = (
-    "so if you want to wait longer get the hire in and then go with the vendor "
-    "because you do not trust the offshore guys"
-)
-_HIRE_NEXT = (
-    "want to wait longer get the hire in and then go with the vendor "
-    "because you do not trust the offshore guys as much"
-)
-_RESUMES = (
-    "we should review the resumes over the weekend and talk through the cheaper proposal on monday afternoon"
-)
-_RESUMES_NEXT = (
-    "review the resumes over the weekend and talk through the cheaper proposal on monday afternoon before deciding"
-)
-
-
 def test_stitch_transcripts_drops_overlap():
-    first = [_line("one"), _line("two"), _line("three")]
-    second = [_line("two"), _line("three"), _line("four")]
+    first = [_line("01"), _line("02"), _line("03")]
+    second = [_line("02"), _line("03"), _line("04")]
     assert [line.text for line in stitch_transcripts([first, second])] == [
-        "one",
-        "two",
-        "three",
-        "four",
+        "01",
+        "02",
+        "03",
+        "04",
     ]
 
 
 def test_stitch_joins_an_eight_word_overlap():
-    spoken = "alpha bravo charlie delta echo foxtrot golf hotel"
+    spoken = _nums(1, 8)
     first = [_line(spoken, "Speaker 1")]
     second = [
-        _line(f"{spoken} india", "Pat"),
-        _line("after the seam the second chunk continues alone", "Pat"),
+        _line(f"{spoken} 09", "Person 1"),
+        _line(_nums(40, 8), "Person 1"),
     ]
     stitched = stitch_transcripts([first, second])
-    assert [line.speaker for line in stitched] == ["Pat", "Pat"]
+    assert [line.speaker for line in stitched] == ["Person 1", "Person 1"]
 
 
 def test_stitch_ignores_a_seven_word_overlap():
-    spoken = "alpha bravo charlie delta echo foxtrot golf"
+    spoken = _nums(1, 7)
     first = [_line(spoken, "Speaker 1")]
     second = [
-        _line(spoken, "Bob"),
-        _line("later the second chunk keeps going without a long overlap", "Bob"),
+        _line(spoken, "Person 2"),
+        _line(_nums(40, 9), "Person 2"),
     ]
     stitched = stitch_transcripts([first, second])
-    assert [line.speaker for line in stitched] == ["Speaker 1", "Bob"]
+    assert [line.speaker for line in stitched] == ["Speaker 1", "Person 2"]
 
 
 def test_stitch_joins_real_name_back_across_a_paraphrased_seam():
     first = [
-        _line("only the opening belongs to the first chunk", "Speaker 1"),
-        _line(_HIRE, "Speaker 1"),
+        _line(_nums(80, 8), "Speaker 1"),
+        _line(_BLOCK, "Speaker 1"),
     ]
     second = [
-        _line(_HIRE_NEXT, "Pat"),
-        _line("this continues only in the second chunk", "Pat"),
+        _line(_BLOCK_NEXT, "Person 1"),
+        _line(_nums(70, 7), "Person 1"),
     ]
     stitched = stitch_transcripts([first, second])
     assert [line.text for line in stitched] == [
-        "only the opening belongs to the first chunk",
-        _HIRE,
-        "this continues only in the second chunk",
+        _nums(80, 8),
+        _BLOCK,
+        _nums(70, 7),
     ]
-    assert {line.speaker for line in stitched} == {"Pat"}
+    assert {line.speaker for line in stitched} == {"Person 1"}
 
 
 def test_stitch_joins_speaker_chain_across_three_chunks():
-    first = [_line(_HIRE, "Speaker 1"), _line("opening stays", "Speaker 1")]
-    second = [_line(_HIRE_NEXT, "Pat"), _line(_RESUMES, "Pat")]
-    third = [_line(_RESUMES_NEXT, "Speaker 2"), _line("closing stays", "Speaker 2")]
+    first = [_line(_BLOCK, "Speaker 1"), _line(_nums(90, 2), "Speaker 1")]
+    second = [_line(_BLOCK_NEXT, "Person 1"), _line(_BLOCK_B, "Person 1")]
+    third = [_line(_BLOCK_B_NEXT, "Speaker 2"), _line(_nums(92, 2), "Speaker 2")]
     stitched = stitch_transcripts([first, second, third])
-    assert [line.text for line in stitched] == [_HIRE, "opening stays", _RESUMES, "closing stays"]
-    assert {line.speaker for line in stitched} == {"Pat"}
+    assert [line.text for line in stitched] == [_BLOCK, _nums(90, 2), _BLOCK_B, _nums(92, 2)]
+    assert {line.speaker for line in stitched} == {"Person 1"}
 
 
 def test_stitch_keeps_earliest_generic_label_across_chunks():
-    first = [_line(_HIRE, "Speaker 1")]
-    second = [_line(_HIRE_NEXT, "Speaker 2"), _line("after the seam", "Speaker 2")]
+    first = [_line(_BLOCK, "Speaker 1")]
+    second = [_line(_BLOCK_NEXT, "Speaker 2"), _line(_nums(61, 3), "Speaker 2")]
     stitched = stitch_transcripts([first, second])
-    assert [line.text for line in stitched] == [_HIRE, "after the seam"]
+    assert [line.text for line in stitched] == [_BLOCK, _nums(61, 3)]
     assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 1"]
 
 
 def test_stitch_does_not_join_different_real_names():
-    first = [_line(_HIRE, "Bob")]
-    second = [_line(_HIRE_NEXT, "Robert"), _line("after the seam", "Robert")]
+    first = [_line(_BLOCK, "Person 2")]
+    second = [_line(_BLOCK_NEXT, "Person 3"), _line(_nums(61, 3), "Person 3")]
     stitched = stitch_transcripts([first, second])
-    assert [line.speaker for line in stitched] == ["Bob", "Robert"]
+    assert [line.speaker for line in stitched] == ["Person 2", "Person 3"]
 
 
 def test_stitch_joins_across_filler_words():
-    spoken = (
-        "we should review the resumes over the weekend and talk "
-        "through the cheaper proposal on monday"
-    )
-    mumbled = (
-        "we should review the resumes um over the weekend and talk "
-        "through the cheaper proposal on monday"
-    )
+    words = _nums(50, 16).split()
+    spoken = " ".join(words)
+    mumbled = " ".join([*words[:8], "um", *words[8:]])
     stitched = stitch_transcripts(
         [
             [_line(spoken, "Speaker 2")],
-            [_line(mumbled, "Ron"), _line("after the seam", "Ron")],
+            [_line(mumbled, "Person 4"), _line(_nums(61, 3), "Person 4")],
         ]
     )
-    assert [line.speaker for line in stitched] == ["Ron", "Ron"]
+    assert [line.speaker for line in stitched] == ["Person 4", "Person 4"]
 
 
 def test_stitch_ignores_short_acknowledgement_when_joining_speakers():
-    first = [_line("Yeah.", "Speaker 1"), _line("after", "Speaker 1")]
-    second = [_line("Yeah.", "Bob"), _line("later", "Bob")]
+    first = [_line("01", "Speaker 1"), _line("02", "Speaker 1")]
+    second = [_line("01", "Person 2"), _line("03", "Person 2")]
     stitched = stitch_transcripts([first, second])
-    assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 1", "Bob", "Bob"]
+    assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 1", "Person 2", "Person 2"]
 
 
 def test_stitch_does_not_pull_an_unjoined_earlier_speaker_into_a_later_chain():
-    opening = "the warehouse tour is only in the opening and nobody repeats this sentence here today"
-    first = [_line(opening, "Speaker 2"), _line(_HIRE, "Speaker 1")]
-    second = [_line(_HIRE_NEXT, "Pat"), _line(_RESUMES, "Speaker 2")]
-    third = [_line(_RESUMES_NEXT, "Robert"), _line("done", "Robert")]
+    opening = _nums(80, 12)
+    first = [_line(opening, "Speaker 2"), _line(_BLOCK, "Speaker 1")]
+    second = [_line(_BLOCK_NEXT, "Person 1"), _line(_BLOCK_B, "Speaker 2")]
+    third = [_line(_BLOCK_B_NEXT, "Person 3"), _line("60", "Person 3")]
     stitched = stitch_transcripts([first, second, third])
     assert [(line.speaker, line.text) for line in stitched] == [
         ("Speaker 2", opening),
-        ("Pat", _HIRE),
-        ("Robert", _RESUMES),
-        ("Robert", "done"),
+        ("Person 1", _BLOCK),
+        ("Person 3", _BLOCK_B),
+        ("Person 3", "60"),
     ]
-
-
-_ACCOUNTING = (
-    "maria explains the accounting workflow and how the invoices get matched "
-    "to purchase orders each week"
-)
-_INBOX = (
-    "she walks through the email distribution lists and how requests get lost "
-    "inside the company inbox"
-)
-_SCHEDULING = (
-    "bob describes the field techs and the scheduling database that still needs "
-    "a mobile application for contractors"
-)
-_SCHEDULING_NEXT = (
-    "the field scheduling stays manual until the tech database and the mobile "
-    "application for contractors are actually built"
-)
 
 
 def test_stitch_same_label_votes_block_one_mislabeled_line():
+    line_a = _nums(100, 12)
+    line_b = _nums(120, 12)
+    line_c = _nums(140, 12)
+    line_d = _nums(160, 12)
     first = [
-        _line(_ACCOUNTING, "Maria"),
-        _line(_INBOX, "Maria"),
-        _line(_SCHEDULING, "Maria"),
+        _line(line_a, "Person 1"),
+        _line(line_b, "Person 1"),
+        _line(line_c, "Person 1"),
     ]
     second = [
-        _line(_ACCOUNTING, "Maria"),
-        _line(_INBOX, "Maria"),
-        _line(_SCHEDULING, "Speaker 1"),
-        _line(_SCHEDULING_NEXT, "Speaker 1"),
+        _line(line_a, "Person 1"),
+        _line(line_b, "Person 1"),
+        _line(line_c, "Speaker 1"),
+        _line(line_d, "Speaker 1"),
     ]
     stitched = stitch_transcripts([first, second])
-    assert [line.speaker for line in stitched] == ["Maria", "Maria", "Maria", "Speaker 1"]
-    assert stitched[-1].text == _SCHEDULING_NEXT
-
-
-_WAREHOUSE = (
-    "the opening chunk only talks about the warehouse tour and the loading dock schedule today"
-)
-_INVOICES = (
-    "a different voice in the next chunk talks about invoices and the month end close"
-)
-_HIRING = "second voice covers the hiring plan and the vendor shortlist for monday morning"
+    assert [line.speaker for line in stitched] == ["Person 1", "Person 1", "Person 1", "Speaker 1"]
+    assert stitched[-1].text == line_d
 
 
 def test_stitch_splits_unjoined_copies_of_the_same_speaker_label():
-    first = [_line(_WAREHOUSE, "Speaker 1"), _line("then that voice adds a note about the friday pickup window", "Speaker 1")]
-    second = [_line(_INVOICES, "Speaker 1")]
+    first = [_line(_nums(200, 12), "Speaker 1"), _line(_nums(220, 11), "Speaker 1")]
+    second = [_line(_nums(240, 12), "Speaker 1")]
     stitched = stitch_transcripts([first, second])
     assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 1", "Speaker 2"]
 
 
 def test_stitch_renumbers_around_a_generic_label_already_in_use():
-    first = [_line(_WAREHOUSE, "Speaker 1"), _line(_HIRING, "Speaker 2")]
-    second = [_line(_INVOICES, "Speaker 1")]
+    first = [_line(_nums(200, 12), "Speaker 1"), _line(_nums(260, 12), "Speaker 2")]
+    second = [_line(_nums(240, 12), "Speaker 1")]
     stitched = stitch_transcripts([first, second])
     assert [line.speaker for line in stitched] == ["Speaker 1", "Speaker 2", "Speaker 3"]
 
 
 def test_stitch_same_label_overlap_keeps_the_speaker_chain():
-    first = [_line(_HIRE, "Speaker 1"), _line("opening stays in the first chunk today", "Speaker 1")]
-    second = [_line(_HIRE_NEXT, "Speaker 1"), _line(_RESUMES, "Speaker 1")]
-    third = [_line(_RESUMES_NEXT, "Pat"), _line("closing stays", "Pat")]
+    first = [_line(_BLOCK, "Speaker 1"), _line(_nums(90, 6), "Speaker 1")]
+    second = [_line(_BLOCK_NEXT, "Speaker 1"), _line(_BLOCK_B, "Speaker 1")]
+    third = [_line(_BLOCK_B_NEXT, "Person 1"), _line(_nums(92, 2), "Person 1")]
     stitched = stitch_transcripts([first, second, third])
-    assert {line.speaker for line in stitched} == {"Pat"}
+    assert {line.speaker for line in stitched} == {"Person 1"}
 
 
 def test_stitch_prefers_full_name_when_overlap_matches():
-    first = [_line(_HIRE, "Pat"), _line("opening", "Pat")]
-    second = [_line(_HIRE_NEXT, "Pat Lee"), _line("later", "Pat Lee")]
+    first = [_line(_BLOCK, "Person 1"), _line(_nums(90, 2), "Person 1")]
+    second = [_line(_BLOCK_NEXT, "Person 1 Lee"), _line(_nums(92, 2), "Person 1 Lee")]
     stitched = stitch_transcripts([first, second])
-    assert {line.speaker for line in stitched} == {"Pat Lee"}
+    assert {line.speaker for line in stitched} == {"Person 1 Lee"}
 
 
 def test_merge_payloads_uniques_and_stitches():
     left = MeetingPayload(
-        summary="First half.",
-        key_decisions=["Extend SOW 2"],
-        action_items=[MeetingActionItem(task="Ask Kevin", assignee="Pat")],
-        topics=["Billing", "SOW"],
-        entities=["Acme", "Pat"],
-        transcript=[_line("hello"), _line("overlap")],
+        summary="Part 1.",
+        key_decisions=["Decision 1"],
+        action_items=[MeetingActionItem(task="Task 1", assignee="Person 1")],
+        topics=["Topic 1", "Topic 2"],
+        entities=["Entity 1", "Person 1"],
+        transcript=[_line("01"), _line("02")],
     )
     right = MeetingPayload(
-        summary="Second half.",
-        key_decisions=["Extend SOW 2", "Hire VP Eng"],
-        action_items=[MeetingActionItem(task="Ask Kevin", assignee="Pat")],
-        topics=["SOW", "Hiring"],
-        entities=["Pat", "Acme Inc"],
-        transcript=[_line("overlap"), _line("goodbye")],
+        summary="Part 2.",
+        key_decisions=["Decision 1", "Decision 2"],
+        action_items=[MeetingActionItem(task="Task 1", assignee="Person 1")],
+        topics=["Topic 2", "Topic 3"],
+        entities=["Person 1", "Entity 2"],
+        transcript=[_line("02"), _line("03")],
     )
     merged = merge_payloads([left, right])
     assert merged.has_speech is True
-    assert merged.summary == "First half.\n\nSecond half."
-    assert merged.key_decisions == ["Extend SOW 2", "Hire VP Eng"]
+    assert merged.summary == "Part 1.\n\nPart 2."
+    assert merged.key_decisions == ["Decision 1", "Decision 2"]
     assert len(merged.action_items) == 1
-    assert merged.topics == ["Billing", "SOW", "Hiring"]
-    assert merged.entities == ["Acme", "Pat", "Acme Inc"]
-    assert [line.text for line in merged.transcript] == ["hello", "overlap", "goodbye"]
+    assert merged.topics == ["Topic 1", "Topic 2", "Topic 3"]
+    assert merged.entities == ["Entity 1", "Person 1", "Entity 2"]
+    assert [line.text for line in merged.transcript] == ["01", "02", "03"]
 
 
 def test_merge_payloads_all_silent():
