@@ -112,7 +112,10 @@ class Enhancer:
             synthesis=synthesis.strip() or "(none)",
             entity_label=entity_label or "(none)",
             snippets=self.prompts.format_snippets(snippets),
-            payload_json=payload.model_dump_json(indent=2, exclude={"transcript", "has_speech"}),
+            payload_json=payload.model_dump_json(
+                indent=2,
+                exclude={"transcript", "has_speech", "silences", "pause_seconds"},
+            ),
             transcript=format_transcript(payload) or "(empty)",
         )
         system = self.prompts.system_instructions(
