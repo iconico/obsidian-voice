@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 from ..models import NoteMetadata
+from .transcript_config import DEFAULT_MARKERS, TranscriptConfig, canonical_marker
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ class EntityConfig:
     create_entities: bool = False
     append: AppendConfig = AppendConfig()
     speakers: SpeakerConfig = SpeakerConfig()
+    transcript: TranscriptConfig = field(default_factory=TranscriptConfig)
 
     def person_roots(self) -> tuple[str, ...]:
         """Vault folders labeled as people. Used to link, never to create."""
@@ -154,6 +156,7 @@ class EntityConfig:
             create_entities=create,
             append=_parse_append(parsed.get("append")),
             speakers=_parse_speakers(parsed.get("speakers")),
+            transcript=_parse_transcript(parsed.get("transcript")),
         )
 
 
@@ -222,6 +225,39 @@ def _parse_append(value: object) -> AppendConfig:
         last_contact_field=field,
         template_path=template or "System/Ingest/append.md",
     )
+
+
+def _parse_transcript(value: object) -> TranscriptConfig:
+    """Missing `transcript:` matches a missing `append:`: the feature stays off."""
+    if not isinstance(value, dict):
+        return TranscriptConfig()
+    raw_markers = value.get("markers")
+    if raw_markers is None:
+        markers = DEFAULT_MARKERS
+    else:
+        found: list[str] = []
+        for item in _as_str_list(raw_markers):
+            marker = canonical_marker(item)
+            if marker and marker not in found:
+                found.append(marker)
+        markers = tuple(found)
+    return TranscriptConfig(
+        cues=bool(value.get("cues", False)),
+        pause_seconds=_pause_seconds(value.get("pause_seconds", 8)),
+        markers=markers,
+    )
+
+
+def _pause_seconds(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return 8
+    try:
+        pause = int(value)
+    except ValueError:
+        return 8
+    if pause < 1:
+        return 8
+    return pause
 
 
 def _parse_speakers(value: object) -> SpeakerConfig:

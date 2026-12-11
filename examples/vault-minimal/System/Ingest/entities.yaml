@@ -73,3 +73,22 @@ speakers:
 rag_exclude:
   - Voice Inbox
   - Inbox
+transcript:
+  cues: false
+  pause_seconds: 8
+  markers:
+    - pause
+    - applause
+    - laughs
+    - scoffs
+    - sighs
+    - groans
+    - angry
+    - yells
+    - whispers
+    - voice breaks
+    - cries
+    - gasps
+    - crosstalk
+    - cuts off
+    - aside

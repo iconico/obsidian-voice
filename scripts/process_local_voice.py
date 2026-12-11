@@ -112,6 +112,7 @@ def main() -> int:
     entity_config = load_entity_config(args.vault_dir, settings.ingest_entities_vault_path)
     transcriber.set_spelling_hints(ingest_ctx.spelling)
     transcriber.set_synthesis_rules(ingest_ctx.pass1_synthesis)
+    transcriber.set_transcript_config(entity_config.transcript)
 
     for index, local in enumerate(args.local):
         title = titles[index] if titles else local.stem.replace("_", " ")

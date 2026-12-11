@@ -140,6 +140,7 @@ def test_pass1_and_preflight_prompts_load_from_markdown():
     pass1 = load_prompt("pass1")
     assert "{spelling}" in pass1
     assert "{prior}" in pass1
+    assert "{cues}" in pass1
     assert "has_speech" in pass1
     assert "transcript" in pass1
     assert '{"task"' not in pass1

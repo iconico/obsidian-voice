@@ -22,12 +22,14 @@ from ..config import Settings, get_settings
 from ..ingest.upload import GCS_CONTENT_TYPE, audio_mime_for_name
 from ..models import MeetingActionItem, MeetingPayload, VoiceTranscriptLine
 from .audio_chunk import (
+    detect_silences,
     is_truncated_output,
     merge_payloads,
     plan_windows,
     probe_duration_ms,
     split_audio,
 )
+from .cues import TranscriptConfig, cue_instructions, normalize_cue, shift_start_s
 from .generator import format_transcript
 from .grounding import GroundingPack
 from .prompts import PromptLibrary, fill_prompt, load_prompt
@@ -80,6 +82,28 @@ class PreflightDraft(BaseModel):
     entities: list[str] = Field(default_factory=list)
 
 
+class SpeechLine(BaseModel):
+    """Pass 1a line when transcript cues are off. Speaker and text only."""
+
+    speaker: str = Field(description="Speaker label, e.g. Speaker 1 or a name if clear")
+    text: str = Field(description="What they said")
+
+
+class CuedSpeechLine(BaseModel):
+    """Pass 1a line when transcript cues are on. pause is not a cue."""
+
+    speaker: str = Field(description="Speaker label, e.g. Speaker 1 or a name if clear")
+    text: str = Field(description="What they said. Spoken words only, no stage directions.")
+    start_s: float = Field(
+        default=-1,
+        description="Seconds from the start of this clip. Use -1 when unsure.",
+    )
+    cue: str = Field(
+        default="",
+        description="Empty, or one allowed mark. Leave empty unless unmistakable. Never pause.",
+    )
+
+
 class TranscriptDraft(BaseModel):
     """Pass 1a: native-audio transcript only."""
 
@@ -87,10 +111,43 @@ class TranscriptDraft(BaseModel):
         default=True,
         description="False when audio is silent, empty, corrupt, or unintelligible",
     )
-    transcript: list[VoiceTranscriptLine] = Field(
+    transcript: list[SpeechLine] = Field(
         default_factory=list,
         description="Full chronological transcript",
     )
+
+
+class CuedTranscriptDraft(BaseModel):
+    """Pass 1a when the vault turned transcript cues on."""
+
+    has_speech: bool = Field(
+        default=True,
+        description="False when audio is silent, empty, corrupt, or unintelligible",
+    )
+    transcript: list[CuedSpeechLine] = Field(
+        default_factory=list,
+        description="Full chronological transcript",
+    )
+
+
+def speech_lines(
+    draft: TranscriptDraft | CuedTranscriptDraft,
+    markers: tuple[str, ...],
+) -> list[VoiceTranscriptLine]:
+    """Map a Gemini draft onto stored lines. Unknown cues and pause are dropped."""
+    lines: list[VoiceTranscriptLine] = []
+    for row in draft.transcript:
+        raw_start = getattr(row, "start_s", None)
+        start_s = None if raw_start is None or raw_start < 0 else float(raw_start)
+        lines.append(
+            VoiceTranscriptLine(
+                speaker=row.speaker,
+                text=row.text,
+                start_s=start_s,
+                cue=normalize_cue(getattr(row, "cue", ""), markers),
+            )
+        )
+    return lines
 
 
 class Pass1bDraft(BaseModel):
@@ -126,6 +183,7 @@ class NativeAudioTranscriber:
         self._spelling_hints = list(spelling_hints or [])
         self._synthesis_rules = ""
         self._grounding_pack: GroundingPack | None = None
+        self._transcript = TranscriptConfig()
         self._storage = storage_client
         self.prompts = PromptLibrary()
 
@@ -136,6 +194,10 @@ class NativeAudioTranscriber:
     def set_synthesis_rules(self, rules: str) -> None:
         """Replace vault-loaded synthesis rules for Pass 1 summary style."""
         self._synthesis_rules = rules.strip()
+
+    def set_transcript_config(self, config: TranscriptConfig) -> None:
+        """Vault transcript cues. Off keeps the Gemini schema at speaker and text."""
+        self._transcript = config
 
     def set_grounding_pack(self, pack: GroundingPack | None) -> None:
         """Stuff retrieved notes into the next full Pass 1 listen."""
@@ -228,6 +290,7 @@ class NativeAudioTranscriber:
                         raise
                     logger.warning("Single-pass output truncated; chunking %s", source_path.name)
                     payload = self._transcribe_chunked(source_path, work_dir)
+            payload = self._attach_silences(payload, source_path)
             return self._complete_pass1b(payload)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
@@ -247,17 +310,21 @@ class NativeAudioTranscriber:
             forced = max(duration_ms // 2 + overlap_ms, overlap_ms + 1_000)
             windows = plan_windows(duration_ms, min(forced, duration_ms), overlap_ms)
         if len(windows) <= 1:
-            return self._transcribe_leaf(source_path, prior=prior)
+            payload = self._transcribe_leaf(source_path, prior=prior)
+            start_ms = windows[0][0] if windows else 0
+            return shift_start_s(payload, start_ms / 1000)
 
         chunk_dir = work_dir / f"chunks_{chunk_ms}"
         chunk_paths = split_audio(source_path, windows, chunk_dir)
         logger.info("Transcribing %d chunks (%.1f min windows)", len(chunk_paths), chunk_ms / 60000)
 
         payloads: list[MeetingPayload] = []
-        for path in chunk_paths:
+        for index, path in enumerate(chunk_paths):
             if prior:
                 logger.info("Passing prior speaker labels into the next chunk")
             payload = self._transcribe_leaf_or_split(path, work_dir / path.stem, prior=prior)
+            start_ms = windows[index][0] if index < len(windows) else 0
+            payload = shift_start_s(payload, start_ms / 1000)
             payloads.append(payload)
             prior = prior_speaker_note(payload.transcript)
         return merge_payloads(payloads)
@@ -321,16 +388,17 @@ class NativeAudioTranscriber:
             try:
                 client = self._make_client()
                 logger.info("Calling %s (attempt %d/%d)", self.model_name, attempt, self.max_retries)
-                response = self._generate_content(client, audio_part, prompt, attempt)
+                schema = self._transcript_schema()
+                response = self._generate_content(client, audio_part, prompt, attempt, schema)
                 text = response.text
                 if not text:
                     raise RuntimeError("Empty response from Gemini")
-                draft = TranscriptDraft.model_validate_json(text)
+                draft = schema.model_validate_json(text)
                 summary = "" if draft.has_speech else "No usable audio detected."
                 return MeetingPayload(
                     summary=summary,
                     has_speech=draft.has_speech,
-                    transcript=draft.transcript,
+                    transcript=speech_lines(draft, self._transcript.markers),
                 )
             except Exception as exc:
                 last_error = exc
@@ -343,7 +411,23 @@ class NativeAudioTranscriber:
 
         raise RuntimeError(f"Transcription failed after {self.max_retries} attempts: {last_error}")
 
-    def _generate_content(self, client, audio_part, prompt: str, attempt: int):
+    def _transcript_schema(self) -> type[BaseModel]:
+        """Cues off: speaker and text. Cues on: those plus start_s and cue."""
+        if self._transcript.cues:
+            return CuedTranscriptDraft
+        return TranscriptDraft
+
+    def _attach_silences(self, payload: MeetingPayload, source_path: Path) -> MeetingPayload:
+        """Measure pauses on the whole file. The model is not asked for their length."""
+        config = self._transcript
+        if not config.cues or "pause" not in config.markers:
+            return payload
+        spans = detect_silences(source_path, min_seconds=config.pause_seconds)
+        if spans:
+            logger.info("Detected %d pauses of at least %ss", len(spans), config.pause_seconds)
+        return payload.model_copy(update={"silences": spans, "pause_seconds": config.pause_seconds})
+
+    def _generate_content(self, client, audio_part, prompt: str, attempt: int, schema: type[BaseModel]):
         """Call Gemini; wrap in a span when tracing is available."""
         kwargs = {
             "model": self.model_name,
@@ -352,7 +436,7 @@ class NativeAudioTranscriber:
                 temperature=self.temperature,
                 max_output_tokens=65536,
                 response_mime_type="application/json",
-                response_schema=TranscriptDraft,
+                response_schema=schema,
             ),
         }
         if _tracer is None:
@@ -450,6 +534,7 @@ class NativeAudioTranscriber:
             prior=prior,
             spelling=spelling,
             notes=notes_block,
+            cues=cue_instructions(self._transcript),
         )
 
     def _build_pass1b_prompt(self, payload: MeetingPayload) -> str:

@@ -53,6 +53,8 @@ def test_parse_entity_config_sections():
     assert cfg.inbox_path == "Inbox/Voice Inbox"
     assert cfg.note_filename_template == "{date} - {source_title} - {title}.md"
     assert cfg.create_entities is False
+    assert cfg.transcript.cues is False
+    assert cfg.transcript.pause_seconds == 8
 
 
 def test_inbox_folder_alias_maps_under_inbox():

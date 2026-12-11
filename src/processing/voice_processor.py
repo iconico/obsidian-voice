@@ -207,6 +207,7 @@ class VoiceProcessor:
             self.transcriber.set_synthesis_rules(ingest_ctx.pass1_synthesis)
             self._grounding_pack = self._prepare_grounding(gcs_uri, metadata, passes.grounder)
             self.transcriber.set_grounding_pack(self._grounding_pack)
+            self.transcriber.set_transcript_config(self._load_entity_config().transcript)
 
             payload = self.transcriber.transcribe_from_gcs(gcs_uri)
             content_reason = reject_reason_for_payload(

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
-from ..models import MeetingActionItem, MeetingPayload, NoteMetadata, VoiceTranscriptLine
+from ..models import MeetingActionItem, MeetingPayload, NoteMetadata
 from .entity_config import EntityConfig, SpeakerConfig
 from .json_repair import load_draft
 from .prompts import PromptLibrary
@@ -522,7 +522,7 @@ class SpeakerResolver:
         transcript = []
         for i, line in enumerate(payload.transcript):
             speaker = overrides.get(i) or rename.get(line.speaker, line.speaker)
-            transcript.append(VoiceTranscriptLine(speaker=speaker, text=line.text))
+            transcript.append(line.model_copy(update={"speaker": speaker}))
         actions = [
             MeetingActionItem(
                 task=item.task,

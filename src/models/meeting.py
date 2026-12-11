@@ -15,6 +15,21 @@ class VoiceTranscriptLine(BaseModel):
 
     speaker: str = Field(description="Speaker label, e.g. Speaker 1 or a name if clear")
     text: str = Field(description="What they said")
+    start_s: float | None = Field(
+        default=None,
+        description="Seconds from the start of the whole recording. Empty unless transcript cues are on.",
+    )
+    cue: str = Field(
+        default="",
+        description="One allowed mark, such as laughs. Empty unless transcript cues are on.",
+    )
+
+
+class SilenceSpan(BaseModel):
+    """A measured quiet stretch. Times are seconds from the start of the file."""
+
+    start_s: float
+    end_s: float
 
 
 class MeetingActionItem(BaseModel):
@@ -48,6 +63,14 @@ class MeetingPayload(BaseModel):
     transcript: list[VoiceTranscriptLine] = Field(
         default_factory=list,
         description="Full chronological transcript",
+    )
+    silences: list[SilenceSpan] = Field(
+        default_factory=list,
+        description="Quiet stretches measured on the file. Not sent to the transcript model.",
+    )
+    pause_seconds: int = Field(
+        default=8,
+        description="Minimum silence that the note may mark as a pause.",
     )
 
 

@@ -9,7 +9,7 @@ import subprocess
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
-from ..models import MeetingActionItem, MeetingPayload, VoiceTranscriptLine
+from ..models import MeetingActionItem, MeetingPayload, SilenceSpan, VoiceTranscriptLine
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -446,6 +446,56 @@ def is_truncated_output(exc: BaseException) -> bool:
     text = str(exc)
     needles = ("json_invalid", "Invalid JSON", "EOF while parsing", "Unterminated string")
     return any(needle in text for needle in needles)
+
+
+_SILENCE_NOISE_DB = 35
+_SILENCE_START = re.compile(r"silence_start:\s*([0-9]+(?:\.[0-9]+)?)")
+_SILENCE_END = re.compile(
+    r"silence_end:\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*silence_duration:\s*([0-9]+(?:\.[0-9]+)?)"
+)
+
+
+def parse_silence_log(log: str, *, min_seconds: float) -> list[SilenceSpan]:
+    """Pair ffmpeg silencedetect lines. A start without an end is dropped."""
+    spans: list[SilenceSpan] = []
+    pending: float | None = None
+    for line in log.splitlines():
+        started = _SILENCE_START.search(line)
+        if started and "silence_end" not in line:
+            pending = float(started.group(1))
+            continue
+        ended = _SILENCE_END.search(line)
+        if ended is None or pending is None:
+            continue
+        duration = float(ended.group(2))
+        end_s = float(ended.group(1))
+        if duration + 1e-6 >= min_seconds:
+            spans.append(SilenceSpan(start_s=pending, end_s=end_s))
+        pending = None
+    return spans
+
+
+def detect_silences(path: Path, *, min_seconds: float) -> list[SilenceSpan]:
+    """Quiet stretches on the whole file. Empty when ffmpeg is missing."""
+    try:
+        ffmpeg = _tool("ffmpeg")
+    except RuntimeError:
+        logger.warning("ffmpeg not found; skipping pause detection")
+        return []
+    duration = max(float(min_seconds), 0.1)
+    cmd = [
+        ffmpeg,
+        "-hide_banner",
+        "-i",
+        str(path),
+        "-af",
+        f"silencedetect=noise=-{_SILENCE_NOISE_DB}dB:d={duration:g}",
+        "-f",
+        "null",
+        "-",
+    ]
+    proc = subprocess.run(cmd, check=False, capture_output=True, text=True)  # noqa: S603
+    return parse_silence_log(proc.stderr or "", min_seconds=min_seconds)
 
 
 def _tool(name: str) -> str:

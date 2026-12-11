@@ -7,6 +7,7 @@ from pathlib import Path
 import yaml
 
 from ..models import MeetingPayload, NoteMetadata
+from .cues import render_transcript
 from .entity_config import (
     DEFAULT_NOTE_FILENAME_TEMPLATE,
     EntityConfig,
@@ -100,7 +101,7 @@ class NoteRenderer:
 
     @staticmethod
     def transcript(payload: MeetingPayload) -> str:
-        return "\n\n".join(f"**{line.speaker}:** {line.text}" for line in payload.transcript)
+        return render_transcript(payload)
 
     @staticmethod
     def decisions(payload: MeetingPayload) -> str:
@@ -120,7 +121,8 @@ class NoteRenderer:
 
 
 def format_transcript(payload: MeetingPayload) -> str:
-    return NoteRenderer.transcript(payload)
+    """Speech only. Pass 1b, enhance, and grounding never see pause or line cues."""
+    return "\n\n".join(f"**{line.speaker}:** {line.text}" for line in payload.transcript)
 
 
 def format_decisions(payload: MeetingPayload) -> str:
