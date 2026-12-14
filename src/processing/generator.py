@@ -113,11 +113,20 @@ class NoteRenderer:
     def actions(payload: MeetingPayload) -> str:
         if not payload.action_items:
             return ""
-        lines: list[str] = []
-        for item in payload.action_items:
-            assignee = f" [[{item.assignee}]]" if item.assignee else ""
-            lines.append(f"- [ ] {item.task}{assignee}")
+        lines = [
+            f"- [ ] {item.task}{_assignee_link(item.assignee)}" for item in payload.action_items
+        ]
         return "\n".join(lines)
+
+
+def _assignee_link(name: str | None) -> str:
+    """One wikilink. A name the model already linked is not wrapped again."""
+    cleaned = (name or "").strip()
+    if cleaned.startswith("[[") and cleaned.endswith("]]"):
+        cleaned = cleaned[2:-2].strip()
+    if not cleaned:
+        return ""
+    return f" [[{cleaned}]]"
 
 
 def format_transcript(payload: MeetingPayload) -> str:

@@ -26,6 +26,20 @@ def _meta() -> NoteMetadata:
     )
 
 
+def test_action_assignee_is_linked_once():
+    plain = MeetingPayload(
+        summary="Talked about the contract.",
+        action_items=[MeetingActionItem(task="Send the SOW", assignee="Alex")],
+        transcript=[VoiceTranscriptLine(speaker="Speaker 1", text="Hi.")],
+    )
+    linked = plain.model_copy(
+        update={"action_items": [MeetingActionItem(task="Send the SOW", assignee="[[Alex]]")]}
+    )
+    assert "- [ ] Send the SOW [[Alex]]" in generate_obsidian_note(plain, _meta())
+    assert "- [ ] Send the SOW [[Alex]]" in generate_obsidian_note(linked, _meta())
+    assert "[[[[Alex]]]]" not in generate_obsidian_note(linked, _meta())
+
+
 def test_default_template_omits_empty_sections():
     payload = MeetingPayload(
         summary="Quiet check-in.",
