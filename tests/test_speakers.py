@@ -17,9 +17,12 @@ from src.processing.grounding import GroundingPack
 from src.processing.json_repair import repair_json
 from src.processing.speakers import (
     ContextDetector,
+    SpeakerAssignment,
+    SpeakerAttributes,
     SpeakerHint,
     SpeakerResolver,
     calendar_hints,
+    fold_assignments,
     resolve_speakers,
 )
 
@@ -591,7 +594,8 @@ def test_split_labels_from_a_kickoff_intro_share_full_names():
         "Ada One",
         "Cal Five",
     }
-    assert any("more than one label" in note for note in resolved.review_notes)
+    assert [item.as_dict()["id"] for item in resolved.assignments] == ["Ada One", "Cal Five"]
+    assert resolved.review_notes == ()
 
 
 def test_label_that_is_already_a_name_adopts_the_roster_form():
@@ -644,7 +648,7 @@ def test_raw_first_name_stays_when_two_people_share_it():
     assert resolved.assignments[0].source == "unmapped"
 
 
-def test_shared_name_note_includes_a_label_that_already_matches():
+def test_shared_labels_fold_into_one_profile():
     payload = _payload(
         ("Speaker 2", "Line 1."),
         ("Gia", "Line 2."),
@@ -656,7 +660,11 @@ def test_shared_name_note_includes_a_label_that_already_matches():
         _config(),
         model=_seating_model({"Speaker 2": "Gia", "Gia": "Gia"}),
     )
-    assert "Gia is on more than one label (Speaker 2, Gia)." in resolved.review_notes
+    assert [line.speaker for line in resolved.payload.transcript] == ["Gia", "Gia"]
+    assert len(resolved.assignments) == 1
+    assert resolved.assignments[0].raw_labels == ("Speaker 2", "Gia")
+    assert resolved.assignments[0].as_dict()["id"] == "Gia"
+    assert resolved.review_notes == ()
 
 
 def test_shared_name_note_follows_the_supervisor():
@@ -676,8 +684,86 @@ def test_shared_name_note_follows_the_supervisor():
         ("Speaker 3", "Line 2."),
     )
     resolved = SpeakerResolver(cfg, model=FakeModel()).resolve(payload, _meta())
-    assert resolved.payload.transcript[1].speaker == "Ada One"
-    assert "Ada One is on more than one label (Speaker 1, Speaker 3)." in resolved.review_notes
+    assert [line.speaker for line in resolved.payload.transcript] == ["Ada One", "Ada One"]
+    assert len(resolved.assignments) == 1
+    assert resolved.assignments[0].raw_labels == ("Speaker 1", "Speaker 3")
+    assert resolved.assignments[0].as_dict()["id"] == "Ada One"
+    assert resolved.review_notes == ()
+
+
+def test_fold_keeps_the_first_tone_and_fills_a_blank():
+    seated = SpeakerAssignment(
+        raw_label="Speaker 1",
+        label="Ada One",
+        confidence=0.95,
+        source="model",
+        attributes=SpeakerAttributes(gender="female", tone="warm", accent="British", role="Host"),
+    )
+    later = SpeakerAssignment(
+        raw_label="Speaker 3",
+        label="Ada One",
+        confidence=0.8,
+        source="supervisor",
+        attributes=SpeakerAttributes(tone="brisk"),
+    )
+    short = SpeakerAssignment(
+        raw_label="Ada",
+        label="Ada",
+        confidence=0.5,
+        source="label",
+        person_path="People/Ada One.md",
+    )
+    other = SpeakerAssignment(
+        raw_label="Speaker 2",
+        label="Bea Two",
+        confidence=0.9,
+        source="model",
+        attributes=SpeakerAttributes(tone="plain"),
+    )
+    cousin = SpeakerAssignment(
+        raw_label="Speaker 4",
+        label="Ada Three",
+        confidence=0.9,
+        source="model",
+    )
+    folded = fold_assignments((seated, later, short, other, cousin))
+    assert [item.label for item in folded] == ["Ada One", "Bea Two", "Ada Three"]
+    ada = folded[0]
+    assert ada.raw_labels == ("Speaker 1", "Speaker 3", "Ada")
+    assert ada.attributes.tone == "warm"
+    assert ada.attributes.gender == "female"
+    assert ada.attributes.accent == "British"
+    assert ada.attributes.role == "Host"
+    assert ada.confidence == 0.95
+    assert ada.person_path == "People/Ada One.md"
+    assert ada.as_dict()["id"] == "Ada One"
+
+
+def test_recording_profile_counts_people_after_the_fold():
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
+    payload = _payload(
+        ("Speaker 1", "Ada One speaking."),
+        ("Speaker 2", "Bea Two speaking."),
+        ("Speaker 3", "Ada One again."),
+        ("Speaker 4", "Bea Two again."),
+        entities=["Ada One", "Bea Two"],
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta("Call 1"),
+        cfg,
+        model=_seating_model(
+            {
+                "Speaker 1": "Ada One",
+                "Speaker 2": "Bea Two",
+                "Speaker 3": "Ada One",
+                "Speaker 4": "Bea Two",
+            }
+        ),
+    )
+    assert [item.as_dict()["id"] for item in resolved.assignments] == ["Ada One", "Bea Two"]
+    assert resolved.context.profile == "phone_call"
+    assert resolved.review_notes == ()
 
 
 def test_seating_model_reads_the_full_transcript():

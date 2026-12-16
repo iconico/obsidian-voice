@@ -68,7 +68,7 @@ def calendar_hints(attendees: list[str] | tuple[str, ...]) -> tuple[SpeakerHint,
 
 @dataclass(frozen=True)
 class SpeakerAssignment:
-    """One Pass 1 label after resolve. Unnamed speakers keep Speaker N."""
+    """One person after resolve. Unnamed speakers keep Speaker N."""
 
     raw_label: str
     label: str
@@ -76,10 +76,18 @@ class SpeakerAssignment:
     source: str
     person_path: str | None = None
     attributes: SpeakerAttributes = field(default_factory=SpeakerAttributes)
+    raw_labels: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Remember every raw label, including the one this row was built from."""
+        labels = self.raw_labels or (self.raw_label,)
+        if self.raw_label not in labels:
+            labels = (self.raw_label, *labels)
+        object.__setattr__(self, "raw_labels", labels)
 
     def as_dict(self) -> dict[str, object]:
         data: dict[str, object] = {
-            "id": self.raw_label,
+            "id": self.raw_label if _generic_label(self.label) else self.label,
             "label": self.label,
             "confidence": self.confidence,
             "source": self.source,
@@ -286,7 +294,8 @@ class SpeakerResolver:
                 assignments,
             )
             review_notes.extend(audited)
-        review_notes.extend(_shared_name_notes(assignments))
+        assignments = fold_assignments(assignments)
+        context = _context_after_fold(metadata.title, len(assignments), context, self.speakers)
 
         return ResolvedSpeakers(
             self._apply(payload, assignments, line_overrides),
@@ -515,7 +524,12 @@ class SpeakerResolver:
         assignments: tuple[SpeakerAssignment, ...],
         line_overrides: dict[int, str] | None = None,
     ) -> MeetingPayload:
-        rename = {item.raw_label: item.label for item in assignments if item.label != item.raw_label}
+        rename = {
+            raw: item.label
+            for item in assignments
+            for raw in item.raw_labels
+            if raw != item.label
+        }
         overrides = line_overrides or {}
         if not rename and not overrides:
             return payload
@@ -691,6 +705,55 @@ def _blocked_by_trusted_first_name(roster: SpeakerRoster, spoken: str) -> bool:
     return len(trusted) == 1
 
 
+def fold_assignments(rows: tuple[SpeakerAssignment, ...]) -> tuple[SpeakerAssignment, ...]:
+    """Collapse rows the roster already treats as one person.
+
+    Tone, accent, role, and path follow ``_merge_hints``: the first non-empty value stays.
+    Every raw label is kept so the transcript rename still reaches each line.
+    """
+    folded: list[SpeakerAssignment] = []
+    for row in rows:
+        index = next((i for i, kept in enumerate(folded) if _same_person(kept.label, row.label)), None)
+        if index is None:
+            folded.append(row)
+            continue
+        kept = folded[index]
+        hint = _merge_hints(_assignment_hint(kept), _assignment_hint(row))
+        labels = tuple(dict.fromkeys((*kept.raw_labels, *row.raw_labels)))
+        folded[index] = SpeakerAssignment(
+            raw_label=labels[0],
+            label=hint.name,
+            confidence=max(kept.confidence, row.confidence),
+            source=hint.source,
+            person_path=hint.person_path,
+            attributes=hint.attributes,
+            raw_labels=labels,
+        )
+    return tuple(folded)
+
+
+def _assignment_hint(row: SpeakerAssignment) -> SpeakerHint:
+    return SpeakerHint(
+        name=row.label,
+        source=row.source,
+        person_path=row.person_path,
+        attributes=row.attributes,
+    )
+
+
+def _context_after_fold(
+    title: str,
+    people: int,
+    prior: RecordingContext,
+    speakers: SpeakerConfig,
+) -> RecordingContext:
+    """Keep a title match. Redo a count match from the folded people."""
+    if _profile_from_title(title.casefold(), speakers):
+        return prior
+    profile = _profile_from_count(people, None, speakers)
+    return _context(profile, _count_confidence(profile), people, speakers)
+
+
 def _merge_hints(existing: SpeakerHint, incoming: SpeakerHint) -> SpeakerHint:
     longer = incoming if len(incoming.name) > len(existing.name) else existing
     return SpeakerHint(
@@ -779,20 +842,6 @@ def _adopt(roster: SpeakerRoster, name: str, source: str) -> SpeakerHint:
 
 def _generic_label(label: str) -> bool:
     return re.fullmatch(r"speaker\s+\d+", label.strip(), flags=re.IGNORECASE) is not None
-
-
-def _shared_name_notes(assignments: tuple[SpeakerAssignment, ...]) -> list[str]:
-    grouped: dict[str, list[str]] = {}
-    for item in assignments:
-        if item.source == "unmapped":
-            continue
-        grouped.setdefault(item.label, []).append(item.raw_label)
-    notes: list[str] = []
-    for label, raws in grouped.items():
-        if len(raws) > 1:
-            joined = ", ".join(raws)
-            notes.append(f"{label} is on more than one label ({joined}).")
-    return notes
 
 
 def _mentions_roster(text: str, tokens: list[str]) -> bool:
