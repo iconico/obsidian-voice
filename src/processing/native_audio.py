@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 import tempfile
@@ -137,17 +138,120 @@ def speech_lines(
     """Map a Gemini draft onto stored lines. Unknown cues and pause are dropped."""
     lines: list[VoiceTranscriptLine] = []
     for row in draft.transcript:
+        text = _without_embedded_transcript(row.text)
+        if text != row.text:
+            logger.warning("Dropped a transcript JSON object embedded in a speech line")
+            text = text.strip()
+            if not text:
+                continue
         raw_start = getattr(row, "start_s", None)
         start_s = None if raw_start is None or raw_start < 0 else float(raw_start)
         lines.append(
             VoiceTranscriptLine(
                 speaker=row.speaker,
-                text=row.text,
+                text=text,
                 start_s=start_s,
                 cue=normalize_cue(getattr(row, "cue", ""), markers),
             )
         )
     return lines
+
+
+def _without_embedded_transcript(text: str) -> str:
+    """Remove a transcript object the model wrote inside a line. Keep the words around it."""
+    cleaned = text
+    while True:
+        span = _embedded_transcript_span(cleaned)
+        if span is None:
+            return cleaned
+        start, end = span
+        left = cleaned[:start]
+        right = cleaned[end:]
+        if left and right and not left[-1].isspace() and not right[0].isspace():
+            cleaned = f"{left} {right}"
+        else:
+            cleaned = left + right
+
+
+def _embedded_transcript_span(text: str) -> tuple[int, int] | None:
+    """Start and end of one `{ "has_speech", "transcript" }` object, including a fence around it."""
+    needle = '"has_speech"'
+    search = 0
+    while True:
+        found = text.find(needle, search)
+        if found < 0:
+            return None
+        brace = _object_brace(text, found)
+        if brace is None:
+            search = found + len(needle)
+            continue
+        end = _json_object_end(text, brace)
+        if end is None:
+            search = found + len(needle)
+            continue
+        try:
+            payload = json.loads(text[brace:end])
+        except json.JSONDecodeError:
+            search = found + len(needle)
+            continue
+        if not isinstance(payload, dict) or "transcript" not in payload:
+            search = found + len(needle)
+            continue
+        return _opening_fence(text, brace), _closing_fence(text, end)
+
+
+def _object_brace(text: str, found: int) -> int | None:
+    cursor = found
+    while cursor > 0 and text[cursor - 1] in " \t\r\n":
+        cursor -= 1
+    if cursor > 0 and text[cursor - 1] == "{":
+        return cursor - 1
+    return None
+
+
+def _json_object_end(text: str, start: int) -> int | None:
+    """Index just past the object that begins at start."""
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return None
+
+
+def _opening_fence(text: str, brace: int) -> int:
+    head = text[:brace].rstrip(" \t\r\n")
+    if head.endswith("```json"):
+        return len(head) - len("```json")
+    if head.endswith("```"):
+        return len(head) - len("```")
+    return brace
+
+
+def _closing_fence(text: str, end: int) -> int:
+    rest = text[end:]
+    index = 0
+    while index < len(rest) and rest[index] in " \t\r\n":
+        index += 1
+    if rest.startswith("```", index):
+        return end + index + len("```")
+    return end
 
 
 class Pass1bDraft(BaseModel):

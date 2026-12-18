@@ -131,6 +131,44 @@ def test_model_pause_and_unknown_cues_are_dropped():
     assert speech_lines(plain, DEFAULT_MARKERS)[0].cue == ""
 
 
+def test_embedded_transcript_json_is_cut_out_of_the_line():
+    blob = (
+        '{ "has_speech": true, "transcript": ['
+        '{ "speaker": "Speaker 1", "text": "inner \\"line\\"", "start_s": 0, "cue": "" }'
+        "] }```"
+    )
+    draft = CuedTranscriptDraft(
+        has_speech=True,
+        transcript=[
+            CuedSpeechLine(speaker="Person 1", text=f"you know, there{blob}of, the network.", start_s=1),
+            CuedSpeechLine(speaker="Person 2", text="Next turn.", start_s=2),
+        ],
+    )
+    lines = speech_lines(draft, DEFAULT_MARKERS)
+    assert [line.text for line in lines] == ["you know, there of, the network.", "Next turn."]
+    assert "has_speech" not in lines[0].text
+    assert lines[0].start_s == 1
+
+
+def test_a_line_that_is_only_transcript_json_is_dropped():
+    draft = TranscriptDraft(
+        has_speech=True,
+        transcript=[
+            SpeechLine(speaker="Person 1", text='```json\n{"has_speech": true, "transcript": []}\n```'),
+            SpeechLine(speaker="Person 2", text="Still here."),
+        ],
+    )
+    assert [line.text for line in speech_lines(draft, DEFAULT_MARKERS)] == ["Still here."]
+
+
+def test_the_words_has_speech_stay_when_they_are_not_a_transcript():
+    draft = TranscriptDraft(
+        has_speech=True,
+        transcript=[SpeechLine(speaker="Person 1", text='He said "has_speech" out loud.')],
+    )
+    assert speech_lines(draft, DEFAULT_MARKERS)[0].text == 'He said "has_speech" out loud.'
+
+
 def test_chunk_offset_moves_start_s_onto_the_file_clock():
     payload = _payload(VoiceTranscriptLine(speaker="Person 1", text="01", start_s=2.5, cue="sighs"))
     shifted = shift_start_s(payload, 540)
