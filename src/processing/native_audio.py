@@ -157,6 +157,11 @@ def speech_lines(
     return lines
 
 
+def _draft_embeds_transcript(draft: TranscriptDraft | CuedTranscriptDraft) -> bool:
+    """Report whether a line's text contains another transcript object."""
+    return any(_embedded_transcript_span(row.text) is not None for row in draft.transcript)
+
+
 def _without_embedded_transcript(text: str) -> str:
     """Remove a transcript object the model wrote inside a line. Keep the words around it."""
     cleaned = text
@@ -498,6 +503,14 @@ class NativeAudioTranscriber:
                 if not text:
                     raise RuntimeError("Empty response from Gemini")
                 draft = schema.model_validate_json(text)
+                if attempt < self.max_retries and _draft_embeds_transcript(draft):
+                    delay = self.retry_delay * (2 ** (attempt - 1))
+                    logger.warning(
+                        "A speech line contains a nested transcript — retrying in %.1fs",
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
                 summary = "" if draft.has_speech else "No usable audio detected."
                 return MeetingPayload(
                     summary=summary,

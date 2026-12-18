@@ -1,5 +1,6 @@
 """Transcript cues: off by default, measured pauses, marks only at render."""
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -167,6 +168,38 @@ def test_the_words_has_speech_stay_when_they_are_not_a_transcript():
         transcript=[SpeechLine(speaker="Person 1", text='He said "has_speech" out loud.')],
     )
     assert speech_lines(draft, DEFAULT_MARKERS)[0].text == 'He said "has_speech" out loud.'
+
+
+def _reply(text: str) -> MagicMock:
+    response = MagicMock()
+    response.text = json.dumps(
+        {"has_speech": True, "transcript": [{"speaker": "Person 1", "text": text}]}
+    )
+    return response
+
+
+def test_a_nested_transcript_retries_the_chunk_then_keeps_a_clean_line():
+    transcriber = _transcriber()
+    transcriber.retry_delay = 0
+    transcriber._make_client = MagicMock()
+    buried = 'you know, there{ "has_speech": true, "transcript": [] }```of, the network.'
+    clean = "you know, there is often no outside connection."
+    transcriber._generate_content = MagicMock(side_effect=[_reply(buried), _reply(clean)])
+    payload = transcriber._transcribe_part(MagicMock())
+    assert payload.transcript[0].text == clean
+    assert transcriber._generate_content.call_count == 2
+
+
+def test_a_nested_transcript_is_cut_out_after_the_last_attempt():
+    transcriber = _transcriber()
+    transcriber.retry_delay = 0
+    transcriber._make_client = MagicMock()
+    buried = 'you know, there{ "has_speech": true, "transcript": [] }```of, the network.'
+    transcriber._generate_content = MagicMock(return_value=_reply(buried))
+    payload = transcriber._transcribe_part(MagicMock())
+    assert payload.transcript[0].text == "you know, there of, the network."
+    assert "has_speech" not in payload.transcript[0].text
+    assert transcriber._generate_content.call_count == transcriber.max_retries
 
 
 def test_chunk_offset_moves_start_s_onto_the_file_clock():
