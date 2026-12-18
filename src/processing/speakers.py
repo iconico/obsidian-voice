@@ -20,7 +20,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_NAME_MIN_TOKENS = 2
 _NAME_MAX_TOKENS = 3
+_TWO_SPEAKERS = 2
+_TITLE_PERSON_CONFIDENCE = 0.85
 _TRUSTED_SOURCES = frozenset({"rag", "vault", "calendar", "recorder"})
 _DOSSIER_TURNS = 4
 _DOSSIER_MENTIONS = 4
@@ -295,10 +298,20 @@ class SpeakerResolver:
             )
             review_notes.extend(audited)
         assignments = fold_assignments(assignments)
+        spoken = " ".join(line.text for line in payload.transcript)
+        assignments, text_renames = _apply_title_person(
+            metadata.title,
+            assignments,
+            roster,
+            self.speakers,
+            self.vault_root,
+            self.config.person_roots(),
+            spoken,
+        )
         context = _context_after_fold(metadata.title, len(assignments), context, self.speakers)
 
         return ResolvedSpeakers(
-            self._apply(payload, assignments, line_overrides),
+            self._apply(payload, assignments, line_overrides, text_renames),
             context,
             assignments,
             review_notes=tuple(review_notes),
@@ -523,15 +536,17 @@ class SpeakerResolver:
         payload: MeetingPayload,
         assignments: tuple[SpeakerAssignment, ...],
         line_overrides: dict[int, str] | None = None,
+        text_renames: dict[str, str] | None = None,
     ) -> MeetingPayload:
+        extra = {old: new for old, new in (text_renames or {}).items() if old and old != new}
         rename = {
             raw: item.label
             for item in assignments
             for raw in item.raw_labels
             if raw != item.label
-        }
+        } | extra
         overrides = line_overrides or {}
-        if not rename and not overrides:
+        if not rename and not overrides and not extra:
             return payload
         transcript = []
         for i, line in enumerate(payload.transcript):
@@ -539,12 +554,21 @@ class SpeakerResolver:
             transcript.append(line.model_copy(update={"speaker": speaker}))
         actions = [
             MeetingActionItem(
-                task=item.task,
+                task=_replace_person_mentions(item.task, extra),
                 assignee=rename.get(item.assignee, item.assignee) if item.assignee else item.assignee,
             )
             for item in payload.action_items
         ]
-        return payload.model_copy(update={"transcript": transcript, "action_items": actions})
+        summary = _replace_person_mentions(payload.summary, extra)
+        entities = _rename_entities(payload.entities, extra)
+        return payload.model_copy(
+            update={
+                "summary": summary,
+                "transcript": transcript,
+                "action_items": actions,
+                "entities": entities,
+            }
+        )
 
 
 class SpeakerResolveDraft(BaseModel):
@@ -739,6 +763,128 @@ def _assignment_hint(row: SpeakerAssignment) -> SpeakerHint:
         person_path=row.person_path,
         attributes=row.attributes,
     )
+
+
+def _apply_title_person(
+    title: str,
+    assignments: tuple[SpeakerAssignment, ...],
+    roster: SpeakerRoster,
+    speakers: SpeakerConfig,
+    vault_root: Path | None,
+    person_roots: tuple[str, ...],
+    spoken: str,
+) -> tuple[tuple[SpeakerAssignment, ...], dict[str, str]]:
+    """Name the other party from a person-name title on a two-person call with the recorder."""
+    person_name = _person_title_name(title, speakers, vault_root, person_roots, spoken)
+    if person_name is None or not speakers.recorder_name or len(assignments) != _TWO_SPEAKERS:
+        return assignments, {}
+    recorder_idx = next(
+        (i for i, item in enumerate(assignments) if _same_person(item.label, speakers.recorder_name)),
+        None,
+    )
+    if recorder_idx is None:
+        return assignments, {}
+    other_idx = 1 - recorder_idx
+    other = assignments[other_idx]
+    if _same_person(other.label, speakers.recorder_name) or other.label.casefold() == person_name.casefold():
+        return assignments, {}
+    title_path = (
+        person_note_path(vault_root, person_roots, person_name)
+        if vault_root is not None and speakers.link_people
+        else None
+    )
+    if title_path is None and _is_trusted_assignment(other, roster):
+        return assignments, {}
+
+    attrs = other.attributes
+    if title_path and vault_root is not None:
+        attrs = attrs.merge(attributes_from_note(vault_root / title_path))
+    updated = SpeakerAssignment(
+        raw_label=other.raw_label,
+        label=person_name,
+        confidence=max(other.confidence, _TITLE_PERSON_CONFIDENCE),
+        source="title",
+        person_path=title_path or other.person_path,
+        attributes=attrs,
+        raw_labels=other.raw_labels,
+    )
+    rows = list(assignments)
+    rows[other_idx] = updated
+    renames = {other.label: person_name} if other.label != person_name else {}
+    return tuple(rows), renames
+
+
+def _is_trusted_assignment(row: SpeakerAssignment, roster: SpeakerRoster) -> bool:
+    if row.person_path:
+        return True
+    hint = roster.get(row.label)
+    return hint is not None and hint.source in _TRUSTED_SOURCES
+
+
+def _person_title_name(
+    title: str,
+    speakers: SpeakerConfig,
+    vault_root: Path | None,
+    person_roots: tuple[str, ...],
+    spoken: str,
+) -> str | None:
+    """Return a title that names a person the recording never says."""
+    cleaned = " ".join(title.split())
+    blocked = (
+        not cleaned
+        or (speakers.recorder_name and _same_person(cleaned, speakers.recorder_name))
+        or _profile_from_title(cleaned.casefold(), speakers)
+    )
+    if blocked:
+        return None
+    if vault_root is not None and person_note_path(vault_root, person_roots, cleaned):
+        return cleaned
+    parts = cleaned.split()
+    looks_like_person = _NAME_MIN_TOKENS <= len(parts) <= _NAME_MAX_TOKENS and all(
+        _looks_like_name_token(part) for part in parts
+    )
+    if not looks_like_person or any(_word_in(part, spoken.casefold()) for part in parts):
+        return None
+    return cleaned
+
+
+def _looks_like_name_token(token: str) -> bool:
+    if len(token) < _NAME_MIN_TOKENS:
+        return False
+    segments = re.split(r"[-']", token)
+    if any(not seg or not seg.isalpha() for seg in segments):
+        return False
+    if not any(any(ch.islower() for ch in seg) for seg in segments):
+        return False
+    return all(_looks_like_name_segment(seg, allow_single=len(segments) > 1) for seg in segments)
+
+
+def _looks_like_name_segment(segment: str, *, allow_single: bool) -> bool:
+    if allow_single and len(segment) == 1 and segment.isupper():
+        return True
+    return re.fullmatch(r"(?:Mc|Mac)?[A-Z][a-z]+", segment) is not None
+
+
+def _replace_person_mentions(text: str, renames: dict[str, str]) -> str:
+    if not text or not renames:
+        return text
+    updated = text
+    for old, new in renames.items():
+        if not old or old == new:
+            continue
+        pattern = re.compile(rf"(?<!\w){re.escape(new)}(?!\w)|(?<!\w){re.escape(old)}(?!\w)")
+        updated = pattern.sub(new, updated)
+    return updated
+
+
+def _rename_entities(entities: list[str], renames: dict[str, str]) -> list[str]:
+    if not entities or not renames:
+        return entities
+    lower_map = {old.casefold(): new for old, new in renames.items() if old and old != new}
+    if not lower_map:
+        return entities
+    renamed = [lower_map.get(item.casefold(), item) for item in entities]
+    return list(dict.fromkeys(renamed))
 
 
 def _context_after_fold(

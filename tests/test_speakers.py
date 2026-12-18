@@ -911,3 +911,85 @@ def test_cut_off_seating_keeps_the_finished_name():
     assert resolved.payload.transcript[0].speaker == "Ada One"
     assert resolved.payload.transcript[1].speaker == "Speaker 2"
     assert any("Kept the finished rows" in note for note in resolved.review_notes)
+
+
+def test_person_title_replaces_a_misheard_name_on_a_two_person_call():
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
+    payload = MeetingPayload(
+        summary="Ada One spoke with Cal about Cal's plan.",
+        entities=["Cal", "Org One"],
+        action_items=[MeetingActionItem(task="Send follow-up notes for Cal.", assignee="Cal")],
+        transcript=[
+            VoiceTranscriptLine(speaker="Speaker 1", text="Hello, Cal?"),
+            VoiceTranscriptLine(speaker="Speaker 2", text="Hi Ada."),
+        ],
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta("Bea Two"),
+        cfg,
+        model=_seating_model({"Speaker 1": "Ada One", "Speaker 2": "Cal"}),
+    )
+    assert [line.speaker for line in resolved.payload.transcript] == ["Ada One", "Bea Two"]
+    assert resolved.payload.transcript[0].text == "Hello, Cal?"
+    assert resolved.payload.summary == "Ada One spoke with Bea Two about Bea Two's plan."
+    assert resolved.payload.action_items[0].task == "Send follow-up notes for Bea Two."
+    assert resolved.payload.action_items[0].assignee == "Bea Two"
+    assert resolved.payload.entities == ["Bea Two", "Org One"]
+    assert resolved.assignments[1].label == "Bea Two"
+    assert resolved.assignments[1].source == "title"
+
+
+def test_meeting_title_does_not_rename_a_speaker():
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
+    for title in (
+        "Weekly Sync",
+        "OrgOne Hiring",
+        "Image Audit Engineering",
+        "Test RAG",
+        "Cal OrgTwo",
+    ):
+        payload = _payload(
+            ("Speaker 1", f"Hello, Cal. This conversation is the {title}."),
+            ("Speaker 2", "Hi Ada."),
+            entities=["Cal"],
+        )
+        resolved = resolve_speakers(
+            payload,
+            _meta(title),
+            cfg,
+            model=_seating_model({"Speaker 1": "Ada One", "Speaker 2": "Cal"}),
+        )
+        assert resolved.payload.transcript[1].speaker == "Cal", title
+
+
+def test_person_title_does_not_overwrite_a_trusted_vault_speaker():
+    cfg = _config(speakers=_speakers(recorder_name="Ada One", known_people=("Cal Five",)))
+    payload = _payload(
+        ("Speaker 1", "Hello, Cal."),
+        ("Speaker 2", "Hi Ada."),
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta("Bea Two"),
+        cfg,
+        model=_seating_model({"Speaker 1": "Ada One", "Speaker 2": "Cal Five"}),
+    )
+    assert resolved.payload.transcript[1].speaker == "Cal Five"
+
+
+def test_person_title_does_not_fire_for_three_speakers():
+    cfg = _config(speakers=_speakers(recorder_name="Ada One"))
+    payload = _payload(
+        ("Speaker 1", "Hi Cal and Dee."),
+        ("Speaker 2", "Hello."),
+        ("Speaker 3", "Hey."),
+        entities=["Cal", "Dee"],
+    )
+    resolved = resolve_speakers(
+        payload,
+        _meta("Bea Two"),
+        cfg,
+        model=_seating_model({"Speaker 1": "Ada One", "Speaker 2": "Cal", "Speaker 3": "Dee"}),
+    )
+    assert [line.speaker for line in resolved.payload.transcript] == ["Ada One", "Cal", "Dee"]

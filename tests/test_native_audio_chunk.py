@@ -147,6 +147,8 @@ def test_pass1_and_preflight_prompts_load_from_markdown():
     pass1b = load_prompt("pass1b")
     assert '{"task"' in pass1b
     assert "{transcript}" in pass1b
+    assert "each organization" in pass1b.lower()
+    assert "interview" not in pass1b.lower()
     preflight = load_prompt("preflight")
     assert "entities" in preflight
     assert "transcript" in preflight
